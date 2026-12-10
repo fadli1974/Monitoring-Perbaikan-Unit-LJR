@@ -753,7 +753,7 @@ async function syncFromServer(showSuccessToast = false) {
   syncBtn.disabled = true;
 
   try {
-    const data = await callServer("apiBootstrap", null);
+    const data = await callServer("apiBootstrap", { forceFresh: Boolean(showSuccessToast) });
     state = {
       items: Array.isArray(data.items) ? data.items : [],
       holidays: Array.isArray(data.holidays) ? data.holidays : [],
@@ -1434,12 +1434,12 @@ async function compressImageDataUrl(file) {
     i.onerror = reject;
     i.src = raw;
   });
-  const max = 1200, scale = Math.min(1, max / Math.max(img.width, img.height));
+  const max = 1000, scale = Math.min(1, max / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(img.width * scale);
   canvas.height = Math.round(img.height * scale);
   canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.76);
+  return canvas.toDataURL("image/jpeg", 0.72);
 }
 
 async function prepareDriveUploadFile(file) {
@@ -1451,6 +1451,57 @@ async function prepareDriveUploadFile(file) {
     mimeType: "image/jpeg",
     dataBase64: base64
   };
+}
+
+function applySavedItemsToState(res, existing) {
+  if (!res) return;
+  if (Array.isArray(res.items)) {
+    state.items = res.items;
+    return;
+  }
+  const returned = Array.isArray(res.savedItems) && res.savedItems.length
+    ? res.savedItems
+    : (res.item ? [res.item] : []);
+  if (!returned.length) return;
+  if (existing) {
+    const updated = returned[0];
+    let replaced = false;
+    state.items = state.items.map(x => {
+      const sameRow = (updated.rowNumber && x.rowNumber === updated.rowNumber)
+        || (existing.rowNumber && x.rowNumber === existing.rowNumber);
+      const sameId = x.id === existing.id || (updated.id && x.id === updated.id);
+      if (!replaced && (sameRow || sameId)) {
+        replaced = true;
+        return {
+          ...x,
+          ...updated,
+          unitType: updated.unitType || x.unitType || "",
+          vehicleType: updated.vehicleType || x.vehicleType || ""
+        };
+      }
+      return x;
+    });
+    if (!replaced) state.items = [...state.items, updated];
+  } else {
+    state.items = [...state.items, ...returned];
+  }
+}
+
+function applyDeletedItemToState(res, item) {
+  if (res && Array.isArray(res.items)) {
+    state.items = res.items;
+    return;
+  }
+  const delId = (res && res.deletedId) || (item && item.id) || "";
+  const delRow = Number((res && res.deletedRowNumber) || (item && item.rowNumber) || 0);
+  state.items = state.items
+    .filter(x => {
+      if (delRow && x.rowNumber) return x.rowNumber !== delRow;
+      return x.id !== delId && (!item || x.id !== item.id);
+    })
+    .map(x => (delRow && x.rowNumber && x.rowNumber > delRow)
+      ? { ...x, rowNumber: x.rowNumber - 1 }
+      : x);
 }
 
 async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defaultBtnText, onSuccess }) {
@@ -1534,24 +1585,24 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
 
     if (isRemoteConfigured()) {
       if (isMultiCreate) {
-        payload.issues = [];
-        for (const entry of multiEntries) {
+        payload.issues = await Promise.all(multiEntries.map(async entry => {
           const rowObj = { issue: entry.issue };
           if (entry.file) {
             rowObj.evidencePhotoFile = await prepareDriveUploadFile(entry.file);
           } else {
             rowObj.evidencePhoto = entry.url || "";
           }
-          payload.issues.push(rowObj);
-        }
+          return rowObj;
+        }));
       } else {
         payload.issues = [multiEntries[0].issue];
+        const photoTasks = [];
         for (const key of photoKeys) {
           const file = document.getElementById(`${prefix}-${key}-file`).files[0];
           const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
           const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
           if (file) {
-            payload[key + "File"] = await prepareDriveUploadFile(file);
+            photoTasks.push(prepareDriveUploadFile(file).then(prepared => { payload[key + "File"] = prepared; }));
           } else if (remove) {
             payload["remove" + key.charAt(0).toUpperCase() + key.slice(1)] = true;
             payload[key] = "";
@@ -1563,12 +1614,11 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
             payload[key] = "";
           }
         }
+        if (photoTasks.length) await Promise.all(photoTasks);
       }
 
       const res = await callServer("apiSaveIssue", payload);
-      if (res && Array.isArray(res.items)) {
-        state.items = res.items;
-      }
+      applySavedItemsToState(res, existing);
       connState = { status: "online", message: "" };
       updateConnectionUi();
       const savedCount = (res && res.count) || multiEntries.length;
@@ -1699,7 +1749,7 @@ async function deleteIssue(id) {
         rowNumber: item.rowNumber,
         prevSignature: { plate: item.plate, issue: item.issue, reportDate: item.reportDate }
       });
-      if (res && Array.isArray(res.items)) state.items = res.items;
+      applyDeletedItemToState(res, item);
       renderActivePage();
       toast("Data issue dihapus dari Google Sheets.");
     } catch (err) {
