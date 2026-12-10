@@ -30,6 +30,7 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .nav{display:grid;gap:6px}
 .nav button{border:0;background:transparent;color:#b9cbd0;text-align:left;padding:11px 12px;border-radius:11px;display:flex;align-items:center;gap:12px;font-weight:650;transition:.18s}
 .nav button:hover{background:#ffffff12;color:white}
+.nav button[hidden]{display:none!important}
 .nav button.active{background:#1d5a5c;color:white;box-shadow:inset 3px 0 #54d3bd}
 .nav-ico{width:20px;text-align:center;font-size:16px}
 .sidebar-foot{margin-top:auto;border-top:1px solid #ffffff1c;padding:14px 9px 2px;color:#91a8af;font-size:11px;display:grid;gap:10px}
@@ -39,7 +40,7 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .main{min-width:0}
 .topbar{height:76px;background:#ffffffd9;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:10;gap:12px}
 .crumb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.conn-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid transparent;cursor:pointer;background:var(--amber-bg);color:var(--amber)}
+.conn-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid transparent;background:var(--amber-bg);color:var(--amber)}
 .conn-pill.online{background:var(--green-bg);color:var(--green);border-color:#bfe8d3}
 .conn-pill.syncing{background:var(--blue-bg);color:var(--blue);border-color:#c6ddf8}
 .conn-pill.error{background:var(--red-bg);color:var(--red);border-color:#f4c7c7}
@@ -194,7 +195,7 @@ tbody tr:hover{background:#fbfdfd}
 @media(max-width:1050px){.app{grid-template-columns:210px minmax(0,1fr)}.content{padding:24px 22px}.topbar{padding:0 22px}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){
  .app{display:block;padding-bottom:68px}.sidebar{position:fixed;z-index:20;top:auto;bottom:0;left:0;right:0;height:64px;padding:6px 8px;background:var(--navy);display:block}
- .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+ .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
  .nav button{height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:9px;border-radius:9px;text-align:center;line-height:1.15}
  .nav-ico{font-size:16px;width:auto}.nav button.active{box-shadow:inset 0 2px #54d3bd}
  .topbar{height:68px;padding:0 14px}.crumb{font-size:10px}.page-title{font-size:15px}.top-actions .btn{padding:8px 9px;font-size:11px}.desktop-label{display:none}
@@ -223,7 +224,7 @@ tbody tr:hover{background:#fbfdfd}
         <button data-page="issue"><span class="nav-ico">＋</span>Issue Perbaikan</button>
         <button data-page="monitoring"><span class="nav-ico">☷</span>Monitoring</button>
         <button data-page="holidays"><span class="nav-ico">▣</span>Hari Libur</button>
-        <button data-page="guide"><span class="nav-ico">ⓘ</span>Panduan</button>
+        <button data-page="guide" hidden><span class="nav-ico">ⓘ</span>Panduan</button>
       </nav>
     </div>
     <div class="sidebar-foot">
@@ -231,7 +232,7 @@ tbody tr:hover{background:#fbfdfd}
         <span>🔐 Akses Atasan</span>
         <span id="sidebar-auth-tag">Umum</span>
       </button>
-      <button type="button" class="sidebar-conn-btn" id="sidebar-db-btn">
+      <button type="button" class="sidebar-conn-btn" id="sidebar-db-btn" hidden>
         <span>⚙ Koneksi Database</span>
         <span id="sidebar-conn-tag">Lokal</span>
       </button>
@@ -244,9 +245,9 @@ tbody tr:hover{background:#fbfdfd}
       <div>
         <div class="crumb">
           <span>Operasional / <span id="crumb-current">Dashboard</span></span>
-          <button type="button" class="conn-pill" id="conn-pill" title="Pengaturan koneksi Google Sheets">
+          <span class="conn-pill" id="conn-pill" title="Status koneksi Google Sheets">
             <span class="conn-dot"></span><span id="conn-label">Mode Lokal</span>
-          </button>
+          </span>
         </div>
         <div class="page-title" id="top-title">Dashboard Monitoring</div>
       </div>
@@ -361,7 +362,7 @@ tbody tr:hover{background:#fbfdfd}
         </div>
       </section>
 
-      <section class="section" id="page-guide">
+      <section class="section" id="page-guide" hidden>
         <div class="welcome"><div><h1>Panduan Penggunaan</h1><p>Petunjuk pengelolaan data monitoring perbaikan motor box terhubung Google Sheets &amp; Drive.</p></div></div>
         <div class="guide-grid">
           <div class="guide-card"><div class="guide-num">01</div><h3>Input &amp; sinkronisasi sheet</h3><p>Tambahkan cabang, nomor polisi, uraian kerusakan, bukti foto, action plan, tanggal laporan, dan SLA dalam hari kerja. Data tersimpan langsung ke Google Sheets.</p></div>
@@ -932,6 +933,7 @@ function photoCount(item) {
 // ===== Navigation & Rendering =====
 
 function goPage(page) {
+  if (page === "guide") page = "dashboard";
   currentPage = page;
   document.querySelectorAll(".section").forEach(el => el.classList.toggle("active", el.id === "page-" + page));
   document.querySelectorAll(".nav button").forEach(el => el.classList.toggle("active", el.dataset.page === page));
@@ -1983,7 +1985,7 @@ document.getElementById("login-close").addEventListener("click", closeLoginModal
 document.getElementById("login-cancel").addEventListener("click", closeLoginModal);
 document.getElementById("login-form").addEventListener("submit", submitLogin);
 
-["conn-pill", "sidebar-db-btn", "banner-connect-btn", "guide-db-btn"].forEach(id =>
+["sidebar-db-btn", "banner-connect-btn", "guide-db-btn"].forEach(id =>
   document.getElementById(id).addEventListener("click", openDbModal)
 );
 document.getElementById("db-close").addEventListener("click", closeDbModal);
