@@ -19,6 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
+[hidden]{display:none!important}
 .app{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}
 .sidebar{background:linear-gradient(180deg,var(--navy),#0d222c);color:#e8f1f2;padding:24px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
 .brand{display:flex;align-items:center;gap:12px;padding:2px 8px}
@@ -236,7 +237,7 @@ tbody tr:hover{background:#fbfdfd}
       <div class="top-actions">
         <button class="btn btn-ghost" id="sync-btn" title="Muat ulang data dari Google Sheets">↻ <span class="desktop-label">Sinkronkan</span></button>
         <button class="btn btn-ghost" id="export-btn" title="Unduh data CSV">↓ <span class="desktop-label">Ekspor</span></button>
-        <button class="btn btn-primary" id="top-add">＋ <span class="desktop-label">Tambah Issue</span></button>
+        <button class="btn btn-primary" id="top-add" hidden>＋ <span class="desktop-label">Tambah Issue</span></button>
       </div>
     </header>
 
@@ -249,7 +250,7 @@ tbody tr:hover{background:#fbfdfd}
       <section class="section active" id="page-dashboard">
         <div class="welcome">
           <div><h1>Ringkasan Perbaikan Motor Box</h1><p>Pantau status kerusakan unit, progres tindakan, dan ketepatan penyelesaian SLA secara real-time.</p></div>
-          <button class="btn btn-primary" id="dash-add">＋ Tambah Issue Baru</button>
+          <button class="btn btn-primary" id="dash-add" hidden>＋ Tambah Issue Baru</button>
         </div>
         <div class="kpi-grid" id="kpi-grid"></div>
         <div class="dashboard-grid">
@@ -297,7 +298,7 @@ tbody tr:hover{background:#fbfdfd}
       <section class="section" id="page-monitoring">
         <div class="welcome">
           <div><h1>Data Monitoring</h1><p>Kelola laporan kerusakan dan pembaruan penyelesaian setiap unit.</p></div>
-          <button class="btn btn-primary" id="list-add">＋ Tambah Issue</button>
+          <button class="btn btn-primary" id="list-add" hidden>＋ Tambah Issue</button>
         </div>
         <div class="panel">
           <div class="toolbar">
