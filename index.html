@@ -175,6 +175,15 @@ tbody tr:hover{background:#fbfdfd}
 .recent-info strong{color:var(--navy);font-size:13px;display:block}
 .recent-info span{color:var(--muted);font-size:11px;display:block;margin-top:2px;overflow-wrap:anywhere}
 .recent-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.issue-batch{display:grid;gap:12px;margin-top:4px}
+.issue-row-item{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbfdfd}
+.issue-row-num{width:34px;height:36px;border-radius:10px;background:#eef5f5;color:var(--navy);font-weight:800;font-size:12px;display:grid;place-items:center}
+.issue-row-num.req{background:var(--teal2);color:var(--teal)}
+.issue-row-fields{display:grid;grid-template-columns:1.15fr .85fr;gap:12px;align-items:start}
+.issue-row-fields textarea{min-height:82px;padding:9px 11px}
+.issue-row-fields .photo-box{padding:9px;gap:5px}
+.issue-row-sublabel{font-size:10px;font-weight:800;color:#536970;margin-bottom:4px;display:block}
+@media(max-width:760px){.issue-row-fields{grid-template-columns:1fr}.issue-row-item{padding:10px;gap:8px}}
 .toast{position:fixed;right:22px;bottom:22px;z-index:60;background:var(--navy);color:white;padding:12px 16px;border-radius:11px;box-shadow:var(--shadow);font-size:12px;display:none;max-width:380px}
 .toast.show{display:block;animation:fade .2s ease}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -894,38 +903,51 @@ function renderHolidays() {
 
 let pageFormInitialized = false;
 
-function getMasterOptions(selectedBranch = "", item = null) {
+function getCascadedOptions(selectedBranch = "", selectedVehicle = "", selectedUnit = "", item = null) {
   const um = normalizeUnitMaster(state.unitMaster);
-  const fromItems = key => [...new Set(state.items.map(x => x[key]).filter(Boolean))].sort();
+  const fromItems = key => [...new Set(
+    state.items.map(x => x[key]).filter(v => v && !/^https?:\/\//i.test(String(v).trim()))
+  )].sort();
 
   const branches = um.branches.length ? um.branches.slice() : fromItems("branch");
-  let filteredPlates = um.units.length
+  const units = um.units.length
     ? um.units
-        .filter(u => !selectedBranch || u.branch === selectedBranch)
-        .map(u => u.plate)
-        .filter(Boolean)
-    : state.items
-        .filter(x => !selectedBranch || x.branch === selectedBranch)
-        .map(x => x.plate)
-        .filter(Boolean);
+    : state.items.filter(x => x.branch || x.plate).map(x => ({
+        branch: x.branch || "",
+        plate: x.plate || "",
+        unitType: x.unitType && !/^https?:\/\//i.test(x.unitType) ? x.unitType : "",
+        vehicleType: x.vehicleType && !/^https?:\/\//i.test(x.vehicleType) ? x.vehicleType : ""
+      }));
 
-  if (!filteredPlates.length) {
-    filteredPlates = um.plates.length ? um.plates.slice() : fromItems("plate");
-  } else {
-    filteredPlates = [...new Set(filteredPlates)].sort();
+  const byBranch = units.filter(u => !selectedBranch || u.branch === selectedBranch);
+  let vehicleTypes = [...new Set(byBranch.map(u => u.vehicleType).filter(Boolean))].sort();
+  if (!vehicleTypes.length) {
+    vehicleTypes = um.vehicleTypes.length ? um.vehicleTypes.slice() : fromItems("vehicleType");
   }
 
-  const unitTypes = um.unitTypes.length ? um.unitTypes.slice() : fromItems("unitType");
-  const vehicleTypes = um.vehicleTypes.length ? um.vehicleTypes.slice() : fromItems("vehicleType");
+  const byVehicle = byBranch.filter(u => !selectedVehicle || u.vehicleType === selectedVehicle);
+  let unitTypes = [...new Set(byVehicle.map(u => u.unitType).filter(Boolean))].sort();
+  if (!unitTypes.length) {
+    unitTypes = um.unitTypes.length ? um.unitTypes.slice() : fromItems("unitType");
+  }
+
+  const byUnit = byVehicle.filter(u => !selectedUnit || u.unitType === selectedUnit);
+  let plates = [...new Set(byUnit.map(u => u.plate).filter(Boolean))].sort();
+  if (!plates.length) {
+    plates = [...new Set(byBranch.map(u => u.plate).filter(Boolean))].sort();
+  }
+  if (!plates.length) {
+    plates = um.plates.length ? um.plates.slice() : fromItems("plate");
+  }
 
   if (item) {
     if (item.branch && !branches.includes(item.branch)) branches.unshift(item.branch);
-    if (item.plate && !filteredPlates.includes(item.plate)) filteredPlates.unshift(item.plate);
-    if (item.unitType && !unitTypes.includes(item.unitType)) unitTypes.unshift(item.unitType);
     if (item.vehicleType && !vehicleTypes.includes(item.vehicleType)) vehicleTypes.unshift(item.vehicleType);
+    if (item.unitType && !unitTypes.includes(item.unitType)) unitTypes.unshift(item.unitType);
+    if (item.plate && !plates.includes(item.plate)) plates.unshift(item.plate);
   }
 
-  return { branches, plates: filteredPlates, unitTypes, vehicleTypes };
+  return { branches, vehicleTypes, unitTypes, plates };
 }
 
 function buildSelectOptions(list, placeholder, currentVal) {
@@ -944,24 +966,35 @@ function buildSelectOptions(list, placeholder, currentVal) {
 
 function syncIssueDropdowns(prefix, item = null) {
   const branchEl = document.getElementById(`${prefix}-branch`);
-  const plateEl = document.getElementById(`${prefix}-plate`);
-  const unitEl = document.getElementById(`${prefix}-unitType`);
   const vehicleEl = document.getElementById(`${prefix}-vehicleType`);
-  if (!branchEl || !plateEl || !unitEl || !vehicleEl) return;
+  const unitEl = document.getElementById(`${prefix}-unitType`);
+  const plateEl = document.getElementById(`${prefix}-plate`);
+  if (!branchEl || !vehicleEl || !unitEl || !plateEl) return;
 
   const curBranch = item ? (item.branch || "") : branchEl.value;
-  const curPlate = item ? (item.plate || "") : plateEl.value;
-  const curUnit = item ? (item.unitType || "") : unitEl.value;
-  const curVehicle = item ? (item.vehicleType || "") : vehicleEl.value;
+  let curVehicle = item ? (item.vehicleType || "") : vehicleEl.value;
+  let curUnit = item ? (item.unitType || "") : unitEl.value;
+  let curPlate = item ? (item.plate || "") : plateEl.value;
 
-  const opts = getMasterOptions(curBranch, item);
-  branchEl.innerHTML = buildSelectOptions(opts.branches, "-- Pilih Cabang --", curBranch);
-  plateEl.innerHTML = buildSelectOptions(opts.plates, "-- Pilih Nomor Polisi --", curPlate);
-  unitEl.innerHTML = buildSelectOptions(opts.unitTypes, "-- Pilih Jenis Unit --", curUnit);
-  vehicleEl.innerHTML = buildSelectOptions(opts.vehicleTypes, "-- Pilih Jenis Kendaraan --", curVehicle);
+  const opts = getCascadedOptions(curBranch, curVehicle, curUnit, item);
+  if (!item) {
+    if (curVehicle && !opts.vehicleTypes.includes(curVehicle)) curVehicle = "";
+    if (curUnit && !opts.unitTypes.includes(curUnit)) curUnit = "";
+    if (curPlate && !opts.plates.includes(curPlate)) curPlate = "";
+  }
+  const finalOpts = getCascadedOptions(curBranch, curVehicle, curUnit, item);
 
-  unitEl.required = opts.unitTypes.length > 0 && prefix === "p";
-  vehicleEl.required = opts.vehicleTypes.length > 0 && prefix === "p";
+  branchEl.innerHTML = buildSelectOptions(finalOpts.branches, "-- Pilih Cabang --", curBranch);
+  branchEl.value = curBranch;
+  vehicleEl.innerHTML = buildSelectOptions(finalOpts.vehicleTypes, "-- Pilih Jenis Kendaraan --", curVehicle);
+  vehicleEl.value = curVehicle;
+  unitEl.innerHTML = buildSelectOptions(finalOpts.unitTypes, "-- Pilih Jenis Unit --", curUnit);
+  unitEl.value = curUnit;
+  plateEl.innerHTML = buildSelectOptions(finalOpts.plates, "-- Pilih Nomor Polisi --", curPlate);
+  plateEl.value = curPlate;
+
+  vehicleEl.required = finalOpts.vehicleTypes.length > 0 && prefix === "p";
+  unitEl.required = finalOpts.unitTypes.length > 0 && prefix === "p";
 }
 
 function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
@@ -993,6 +1026,34 @@ function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
   const statuses = allStatuses();
   const currentStatus = item?.status || "Belum Diproses";
 
+  const issueBlockHtml = isCreatePage
+    ? `<div class="form-field full">
+        <label>6. Issue / Kerusakan &amp; Bukti Foto Kerusakan (1 – 5) *</label>
+        <div class="issue-batch">
+          ${[1, 2, 3, 4, 5].map(n => `
+            <div class="issue-row-item">
+              <div class="issue-row-num ${n === 1 ? "req" : ""}">${n}${n === 1 ? "*" : ""}</div>
+              <div class="issue-row-fields">
+                <div>
+                  <span class="issue-row-sublabel">Issue / Kerusakan ${n}${n === 1 ? " *" : ""}</span>
+                  <textarea id="${prefix}-issue-${n}" ${n === 1 ? "required" : ""} placeholder="${n === 1 ? "Uraikan issue / kerusakan 1 (wajib)" : `Issue / kerusakan ${n} (opsional)`}"></textarea>
+                </div>
+                <div>
+                  <span class="issue-row-sublabel">Bukti Foto Kerusakan ${n}</span>
+                  <div class="photo-box">
+                    <input type="file" id="${prefix}-issuePhoto-${n}-file" accept="image/*">
+                    <input type="url" class="photo-url-input" id="${prefix}-issuePhoto-${n}-url" placeholder="Atau tempel link Google Drive / URL foto">
+                    <div class="photo-preview" id="${prefix}-issuePhoto-${n}-preview"><span>Belum ada foto</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="form-help">Setiap nomor yang diisi akan tersimpan sebagai 1 baris laporan beserta bukti fotonya masing-masing.</div>
+      </div>`
+    : `<div class="form-field full"><label for="${prefix}-issue">7. Issue / Kerusakan *</label><textarea id="${prefix}-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>`;
+
   const editOnlyHtml = isCreatePage ? "" : `
     <div class="form-field"><label for="${prefix}-actionPlan">Action Plan</label><textarea id="${prefix}-actionPlan" placeholder="Rencana tindakan perbaikan">${val("actionPlan")}</textarea></div>
     <div class="form-field"><label for="${prefix}-sla">SLA (Hari Kerja)</label><input id="${prefix}-sla" type="number" min="0" step="1" value="${val("sla")}" placeholder="Contoh: 7"></div>
@@ -1004,38 +1065,42 @@ function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
   `;
 
   container.innerHTML = `
-    <div class="form-field"><label for="${prefix}-branch">Cabang *</label><select id="${prefix}-branch" required></select></div>
-    <div class="form-field"><label for="${prefix}-plate">Nomor Polisi *</label><select id="${prefix}-plate" required></select></div>
-    <div class="form-field"><label for="${prefix}-unitType">Jenis Unit</label><select id="${prefix}-unitType"></select></div>
-    <div class="form-field"><label for="${prefix}-vehicleType">Jenis Kendaraan</label><select id="${prefix}-vehicleType"></select></div>
-    <div class="form-field"><label for="${prefix}-reportDate">Tanggal Laporan *</label><input id="${prefix}-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"><div class="form-help">Otomatis terisi tanggal hari ini saat Cabang dipilih.</div></div>
-    ${photoField("evidencePhoto", "Bukti Foto Kerusakan")}
-    <div class="form-field full"><label for="${prefix}-issue">Issue / Kerusakan *</label><textarea id="${prefix}-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
+    <div class="form-field"><label for="${prefix}-branch">1. Cabang *</label><select id="${prefix}-branch" required></select></div>
+    <div class="form-field"><label for="${prefix}-vehicleType">2. Jenis Kendaraan</label><select id="${prefix}-vehicleType"></select></div>
+    <div class="form-field"><label for="${prefix}-unitType">3. Jenis Unit</label><select id="${prefix}-unitType"></select></div>
+    <div class="form-field"><label for="${prefix}-plate">4. Nomor Polisi *</label><select id="${prefix}-plate" required></select></div>
+    <div class="form-field ${isCreatePage ? "full" : ""}"><label for="${prefix}-reportDate">5. Tanggal Laporan *</label><input id="${prefix}-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"><div class="form-help">Otomatis terisi tanggal hari ini saat Cabang dipilih.</div></div>
+    ${isCreatePage ? "" : photoField("evidencePhoto", "6. Bukti Foto Kerusakan")}
+    ${issueBlockHtml}
     ${editOnlyHtml}
   `;
 
   syncIssueDropdowns(prefix, item);
 
   const branchEl = document.getElementById(`${prefix}-branch`);
-  const plateEl = document.getElementById(`${prefix}-plate`);
-  const unitEl = document.getElementById(`${prefix}-unitType`);
   const vehicleEl = document.getElementById(`${prefix}-vehicleType`);
+  const unitEl = document.getElementById(`${prefix}-unitType`);
+  const plateEl = document.getElementById(`${prefix}-plate`);
   const reportDateEl = document.getElementById(`${prefix}-reportDate`);
 
   branchEl.addEventListener("change", () => {
-    const selectedBranch = branchEl.value;
-    if (selectedBranch && isCreatePage && reportDateEl) {
+    if (branchEl.value && isCreatePage && reportDateEl) {
       reportDateEl.value = todayISO();
     }
-    const opts = getMasterOptions(selectedBranch, item);
-    const prevPlate = plateEl.value;
-    const keepPlate = opts.plates.includes(prevPlate);
-    plateEl.innerHTML = buildSelectOptions(opts.plates, "-- Pilih Nomor Polisi --", keepPlate ? prevPlate : "");
-    plateEl.value = keepPlate ? prevPlate : "";
-    if (!keepPlate && !item) {
-      unitEl.value = "";
-      vehicleEl.value = "";
+    syncIssueDropdowns(prefix, null);
+  });
+
+  vehicleEl.addEventListener("change", () => {
+    syncIssueDropdowns(prefix, null);
+  });
+
+  unitEl.addEventListener("change", () => {
+    if (unitEl.value && !vehicleEl.value) {
+      const um = normalizeUnitMaster(state.unitMaster);
+      const uMatch = um.units.find(u => u.unitType === unitEl.value && (!branchEl.value || u.branch === branchEl.value));
+      if (uMatch && uMatch.vehicleType) vehicleEl.value = uMatch.vehicleType;
     }
+    syncIssueDropdowns(prefix, null);
   });
 
   plateEl.addEventListener("change", () => {
@@ -1049,8 +1114,10 @@ function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
       branchEl.value = match.branch;
       if (isCreatePage && reportDateEl) reportDateEl.value = todayISO();
     }
-    if (match.unitType) unitEl.value = match.unitType;
     if (match.vehicleType) vehicleEl.value = match.vehicleType;
+    if (match.unitType) unitEl.value = match.unitType;
+    syncIssueDropdowns(prefix, null);
+    plateEl.value = selectedPlate;
   });
 
   if (!isCreatePage) {
@@ -1061,9 +1128,13 @@ function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
     updateTargetPreview(prefix);
   }
 
-  const photoKeys = isCreatePage ? ["evidencePhoto"] : ["evidencePhoto", "repairPhoto1", "repairPhoto2"];
+  const photoKeys = isCreatePage
+    ? [1, 2, 3, 4, 5].map(n => `issuePhoto-${n}`)
+    : ["evidencePhoto", "repairPhoto1", "repairPhoto2"];
   photoKeys.forEach(key => {
-    document.getElementById(`${prefix}-${key}-file`).addEventListener("change", e => {
+    const fileEl = document.getElementById(`${prefix}-${key}-file`);
+    if (!fileEl) return;
+    fileEl.addEventListener("change", e => {
       const f = e.target.files[0];
       if (!f) return;
       const preview = document.getElementById(`${prefix}-${key}-preview`);
@@ -1179,6 +1250,32 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     return el ? el.value.trim() : "";
   };
   const rawSla = get("sla");
+  const isMultiCreate = !existing && Boolean(document.getElementById(`${prefix}-issue-1`));
+
+  let multiEntries = [];
+  if (isMultiCreate) {
+    for (const n of [1, 2, 3, 4, 5]) {
+      const text = get(`issue-${n}`);
+      const fileEl = document.getElementById(`${prefix}-issuePhoto-${n}-file`);
+      const file = fileEl && fileEl.files[0] ? fileEl.files[0] : null;
+      const url = get(`issuePhoto-${n}-url`);
+      if (!text && (file || url)) {
+        toast(`Isi teks Issue / Kerusakan ${n} jika melampirkan Bukti Foto pada baris ${n}.`);
+        return;
+      }
+      if (text) {
+        multiEntries.push({ n, issue: text, file, url });
+      }
+    }
+  } else {
+    const text = get("issue");
+    if (text) multiEntries.push({ n: 1, issue: text, file: null, url: "" });
+  }
+
+  if (!multiEntries.length) {
+    toast("Isi minimal 1 Issue / Kerusakan.");
+    return;
+  }
 
   const payload = {
     isEdit: Boolean(existing),
@@ -1189,7 +1286,7 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     plate: get("plate"),
     unitType: get("unitType"),
     vehicleType: get("vehicleType"),
-    issue: get("issue"),
+    issue: multiEntries[0].issue,
     actionPlan: get("actionPlan"),
     reportDate: get("reportDate"),
     sla: rawSla === "" ? "" : Number(rawSla),
@@ -1205,33 +1302,51 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     const photoKeys = ["evidencePhoto", "repairPhoto1", "repairPhoto2"].filter(
       key => Boolean(document.getElementById(`${prefix}-${key}-file`))
     );
-    let hasNewFile = false;
-    for (const key of photoKeys) {
-      const file = document.getElementById(`${prefix}-${key}-file`).files[0];
-      if (file) hasNewFile = true;
+    let uploadCount = 0;
+    if (isMultiCreate) {
+      uploadCount = multiEntries.filter(e => e.file).length;
+    } else {
+      for (const key of photoKeys) {
+        if (document.getElementById(`${prefix}-${key}-file`).files[0]) uploadCount++;
+      }
     }
+
     if (submitBtn) {
-      submitBtn.textContent = (isRemoteConfigured() && hasNewFile)
-        ? "Mengunggah foto ke Drive & menyimpan..."
+      submitBtn.textContent = (isRemoteConfigured() && uploadCount > 0)
+        ? `Mengunggah ${uploadCount} foto ke Drive & menyimpan...`
         : (isRemoteConfigured() ? "Menyimpan ke Spreadsheet..." : "Menyimpan...");
     }
 
     if (isRemoteConfigured()) {
-      for (const key of photoKeys) {
-        const file = document.getElementById(`${prefix}-${key}-file`).files[0];
-        const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
-        const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
-        if (file) {
-          payload[key + "File"] = await prepareDriveUploadFile(file);
-        } else if (remove) {
-          payload["remove" + key.charAt(0).toUpperCase() + key.slice(1)] = true;
-          payload[key] = "";
-        } else if (urlVal) {
-          payload[key] = urlVal;
-        } else if (existing && existing[key] && existing[key].startsWith("data:image/")) {
-          payload[key] = existing[key];
-        } else {
-          payload[key] = "";
+      if (isMultiCreate) {
+        payload.issues = [];
+        for (const entry of multiEntries) {
+          const rowObj = { issue: entry.issue };
+          if (entry.file) {
+            rowObj.evidencePhotoFile = await prepareDriveUploadFile(entry.file);
+          } else {
+            rowObj.evidencePhoto = entry.url || "";
+          }
+          payload.issues.push(rowObj);
+        }
+      } else {
+        payload.issues = [multiEntries[0].issue];
+        for (const key of photoKeys) {
+          const file = document.getElementById(`${prefix}-${key}-file`).files[0];
+          const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
+          const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
+          if (file) {
+            payload[key + "File"] = await prepareDriveUploadFile(file);
+          } else if (remove) {
+            payload["remove" + key.charAt(0).toUpperCase() + key.slice(1)] = true;
+            payload[key] = "";
+          } else if (urlVal) {
+            payload[key] = urlVal;
+          } else if (existing && existing[key] && existing[key].startsWith("data:image/")) {
+            payload[key] = existing[key];
+          } else {
+            payload[key] = "";
+          }
         }
       }
 
@@ -1241,38 +1356,64 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
       }
       connState = { status: "online", message: "" };
       updateConnectionUi();
-      toast(existing ? "Data issue diperbarui di Google Sheets." : "Issue baru tersimpan ke Google Sheets.");
+      const savedCount = (res && res.count) || multiEntries.length;
+      toast(existing
+        ? "Data issue diperbarui di Google Sheets."
+        : (savedCount > 1 ? `${savedCount} issue baru tersimpan ke Google Sheets.` : "Issue baru tersimpan ke Google Sheets."));
     } else {
-      const localItem = {
-        id: existing?.id || ("MB-" + Date.now()),
-        branch: payload.branch,
-        plate: payload.plate,
-        unitType: payload.unitType,
-        vehicleType: payload.vehicleType,
-        issue: payload.issue,
-        actionPlan: payload.actionPlan,
-        reportDate: payload.reportDate,
-        sla: payload.sla,
-        actualDate: payload.actualDate,
-        status: payload.status,
-        evidencePhoto: existing?.evidencePhoto || "",
-        repairPhoto1: existing?.repairPhoto1 || "",
-        repairPhoto2: existing?.repairPhoto2 || ""
-      };
-      for (const key of photoKeys) {
-        const file = document.getElementById(`${prefix}-${key}-file`).files[0];
-        const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
-        const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
-        if (file) localItem[key] = await compressImageDataUrl(file);
-        else if (remove) localItem[key] = "";
-        else if (urlVal) localItem[key] = urlVal;
-      }
       if (existing) {
+        const sharedPhotos = {
+          evidencePhoto: existing.evidencePhoto || "",
+          repairPhoto1: existing.repairPhoto1 || "",
+          repairPhoto2: existing.repairPhoto2 || ""
+        };
+        for (const key of photoKeys) {
+          const file = document.getElementById(`${prefix}-${key}-file`).files[0];
+          const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
+          const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
+          if (file) sharedPhotos[key] = await compressImageDataUrl(file);
+          else if (remove) sharedPhotos[key] = "";
+          else if (urlVal) sharedPhotos[key] = urlVal;
+        }
+        const localItem = {
+          id: existing.id,
+          branch: payload.branch,
+          plate: payload.plate,
+          unitType: payload.unitType,
+          vehicleType: payload.vehicleType,
+          issue: multiEntries[0].issue,
+          actionPlan: payload.actionPlan,
+          reportDate: payload.reportDate,
+          sla: payload.sla,
+          actualDate: payload.actualDate,
+          status: payload.status,
+          ...sharedPhotos
+        };
         state.items = state.items.map(x => x.id === existing.id ? localItem : x);
         toast("Data issue berhasil diperbarui (Mode Lokal).");
       } else {
-        state.items.push(localItem);
-        toast("Issue baru ditambahkan (Mode Lokal).");
+        for (let idx = 0; idx < multiEntries.length; idx++) {
+          const entry = multiEntries[idx];
+          let evPhoto = entry.url || "";
+          if (entry.file) evPhoto = await compressImageDataUrl(entry.file);
+          state.items.push({
+            id: `MB-${Date.now()}-${idx + 1}`,
+            branch: payload.branch,
+            plate: payload.plate,
+            unitType: payload.unitType,
+            vehicleType: payload.vehicleType,
+            issue: entry.issue,
+            actionPlan: payload.actionPlan,
+            reportDate: payload.reportDate,
+            sla: payload.sla,
+            actualDate: payload.actualDate,
+            status: payload.status,
+            evidencePhoto: evPhoto,
+            repairPhoto1: "",
+            repairPhoto2: ""
+          });
+        }
+        toast(multiEntries.length > 1 ? `${multiEntries.length} issue baru ditambahkan (Mode Lokal).` : "Issue baru ditambahkan (Mode Lokal).");
       }
       persistLocal();
     }
