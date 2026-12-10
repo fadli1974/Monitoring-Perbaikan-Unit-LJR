@@ -1,0 +1,1392 @@
+<!doctype html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b36">
+<title>Lestari Jaya Raya | Monitoring Perbaikan</title>
+<style>
+:root{
+  --navy:#102b36;--navy2:#173b47;--teal:#0f8b82;--teal2:#dff4ef;
+  --ink:#18323b;--muted:#6d8087;--line:#e4ecee;--bg:#f4f7f8;--white:#fff;
+  --green:#17845b;--green-bg:#e7f6ef;--amber:#a96b0b;--amber-bg:#fff4dc;
+  --red:#b74444;--red-bg:#fdecec;--blue:#2b6cb0;--blue-bg:#eaf2fc;
+  --shadow:0 12px 34px rgba(16,43,54,.08);--radius:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
+.app{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}
+.sidebar{background:linear-gradient(180deg,var(--navy),#0d222c);color:#e8f1f2;padding:24px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 8px}
+.brand-mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#21b6a7,#0d716d);display:grid;place-items:center;color:white;font-weight:900;font-size:17px;box-shadow:0 7px 18px #071b2280;flex-shrink:0}
+.brand-name{font-size:16px;font-weight:800;letter-spacing:.2px}
+.brand-sub{font-size:11px;color:#9fb6bc;margin-top:1px}
+.nav-label{font-size:10px;font-weight:800;letter-spacing:1.3px;color:#78939a;padding:0 12px;margin-bottom:7px}
+.nav{display:grid;gap:6px}
+.nav button{border:0;background:transparent;color:#b9cbd0;text-align:left;padding:11px 12px;border-radius:11px;display:flex;align-items:center;gap:12px;font-weight:650;transition:.18s}
+.nav button:hover{background:#ffffff12;color:white}
+.nav button.active{background:#1d5a5c;color:white;box-shadow:inset 3px 0 #54d3bd}
+.nav-ico{width:20px;text-align:center;font-size:16px}
+.sidebar-foot{margin-top:auto;border-top:1px solid #ffffff1c;padding:14px 9px 2px;color:#91a8af;font-size:11px;display:grid;gap:10px}
+.sidebar-foot strong{color:#d7e5e8;display:block;font-size:12px;margin-bottom:2px}
+.sidebar-conn-btn{border:1px solid #ffffff26;background:#ffffff10;color:#dcebef;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:700;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;transition:.18s}
+.sidebar-conn-btn:hover{background:#ffffff1e;color:#fff}
+.main{min-width:0}
+.topbar{height:76px;background:#ffffffd9;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:10;gap:12px}
+.crumb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid transparent;cursor:pointer;background:var(--amber-bg);color:var(--amber)}
+.conn-pill.online{background:var(--green-bg);color:var(--green);border-color:#bfe8d3}
+.conn-pill.syncing{background:var(--blue-bg);color:var(--blue);border-color:#c6ddf8}
+.conn-pill.error{background:var(--red-bg);color:var(--red);border-color:#f4c7c7}
+.conn-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.page-title{font-size:19px;font-weight:800;color:var(--navy);margin-top:2px;letter-spacing:-.3px}
+.top-actions{display:flex;gap:8px;align-items:center}
+.content{max-width:1500px;margin:0 auto;padding:28px 32px 48px}
+.offline-banner{display:none;margin-bottom:18px;padding:12px 15px;border-radius:14px;border:1px solid #f0d79a;background:#fff9ea;color:#7a510c;font-size:12px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.offline-banner.show{display:flex}
+.welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px}
+.welcome h1{font-size:25px;line-height:1.2;margin:0;color:var(--navy);letter-spacing:-.7px}
+.welcome p{margin:7px 0 0;color:var(--muted);font-size:13px}
+.btn{border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);padding:10px 14px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.18s;white-space:nowrap;text-decoration:none}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px #102b3610}
+.btn-primary{background:var(--teal);border-color:var(--teal);color:white}
+.btn-primary:hover{background:#0c7770}
+.btn-dark{background:var(--navy);border-color:var(--navy);color:white}
+.btn-ghost{background:transparent}
+.btn-danger{color:var(--red);border-color:#f1cccc;background:#fff8f8}
+.btn-sm{padding:7px 10px;font-size:12px;border-radius:9px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 3px 10px #102b3605;min-width:0}
+.kpi-top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700}
+.kpi-icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#eef5f5;font-size:16px}
+.kpi-num{font-size:30px;font-weight:850;color:var(--navy);letter-spacing:-1px;margin-top:12px;line-height:1}
+.kpi-foot{font-size:11px;color:var(--muted);margin-top:8px}
+.kpi.good .kpi-icon{background:var(--green-bg)}.kpi.warn .kpi-icon{background:var(--amber-bg)}.kpi.bad .kpi-icon{background:var(--red-bg)}
+.panel{background:white;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 3px 10px #102b3605}
+.panel-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel-title{font-weight:800;color:var(--navy);font-size:14px}
+.panel-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.panel-body{padding:18px 20px}
+.dashboard-grid{display:grid;grid-template-columns:1.25fr .9fr;gap:16px;margin-bottom:16px}
+.status-row{display:grid;grid-template-columns:130px 1fr 32px;gap:12px;align-items:center;margin:13px 0}
+.status-name{font-size:12px;color:#52666d;font-weight:650}
+.track{height:9px;background:#edf2f3;border-radius:20px;overflow:hidden}
+.fill{height:100%;border-radius:20px;background:var(--teal);min-width:0}
+.status-count{text-align:right;font-weight:800;color:var(--navy);font-size:12px}
+.sla-list{display:grid;gap:12px}
+.sla-item{display:flex;align-items:center;justify-content:space-between;padding:12px 13px;border:1px solid var(--line);border-radius:12px}
+.sla-left{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:650}
+.dot{width:9px;height:9px;border-radius:50%;background:#9aa}
+.sla-value{font-size:17px;font-weight:850;color:var(--navy)}
+.branch-list{display:grid;gap:10px}
+.branch-item{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}
+.branch-item strong{color:var(--navy)}
+.mini-badge{background:#eef5f5;color:#47626a;padding:3px 8px;border-radius:30px;font-size:11px;font-weight:800}
+.section{display:none}.section.active{display:block}
+.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1;min-width:210px}
+.search input{width:100%;padding-left:37px}
+.search .search-icon{position:absolute;left:13px;top:9px;color:#7a8e94}
+.field,input,select,textarea{border:1px solid #dce6e8;border-radius:10px;padding:10px 11px;background:white;color:var(--ink);outline:none}
+.field:focus,input:focus,select:focus,textarea:focus{border-color:#53b6ad;box-shadow:0 0 0 3px #0f8b8218}
+select{min-width:145px}
+.table-wrap{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:1080px}
+th{background:#f8fafb;color:#71838a;font-size:10px;letter-spacing:.65px;text-transform:uppercase;text-align:left;padding:12px 14px;white-space:nowrap}
+td{padding:13px 14px;border-top:1px solid #edf1f2;vertical-align:middle;font-size:12px}
+tbody tr:hover{background:#fbfdfd}
+.cell-main{font-weight:750;color:var(--navy)}
+.cell-sub{color:var(--muted);font-size:11px;margin-top:3px;max-width:250px;overflow-wrap:anywhere}
+.issue-cell{max-width:250px;line-height:1.4}
+.photo-chip{display:inline-flex;align-items:center;gap:4px;background:#eaf6f4;color:var(--teal);padding:2px 7px;border-radius:20px;font-size:10px;font-weight:750;margin-top:5px}
+.status-pill,.sla-pill{display:inline-flex;align-items:center;border-radius:30px;padding:5px 9px;font-size:10px;font-weight:800;white-space:nowrap}
+.pill-done{background:var(--green-bg);color:var(--green)}
+.pill-process{background:var(--blue-bg);color:var(--blue)}
+.pill-wait{background:var(--amber-bg);color:var(--amber)}
+.pill-neutral{background:#eef1f3;color:#5d6e74}
+.sla-on{background:var(--green-bg);color:var(--green)}
+.sla-late{background:var(--red-bg);color:var(--red)}
+.sla-open{background:#eef3f7;color:#526b7b}
+.sla-target{background:var(--amber-bg);color:var(--amber)}
+.row-actions{display:flex;gap:5px}
+.icon-btn{width:31px;height:31px;border:1px solid var(--line);background:white;border-radius:9px;color:#536a72;display:grid;place-items:center}
+.icon-btn:hover{border-color:#9fcac5;color:var(--teal)}
+.empty{padding:42px 20px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--navy);font-size:14px;margin-bottom:4px}
+.mobile-list{display:none;padding:12px;gap:10px}
+.mobile-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:white}
+.mobile-card-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mobile-card h3{margin:0;font-size:13px;color:var(--navy)}
+.mobile-card p{margin:8px 0;color:#52666d;font-size:12px}
+.mobile-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;color:var(--muted);font-size:11px}
+.mobile-meta b{display:block;color:var(--ink);font-size:12px;margin-top:2px}
+.mobile-actions{display:flex;gap:7px;margin-top:12px}
+.holiday-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.holiday-list{display:grid;gap:8px}
+.holiday-row{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;border:1px solid var(--line);border-radius:11px}
+.holiday-row strong{font-size:12px;color:var(--navy)}
+.holiday-row span{font-size:11px;color:var(--muted)}
+.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.guide-card{padding:18px;border:1px solid var(--line);border-radius:15px;background:white}
+.guide-num{width:30px;height:30px;border-radius:10px;background:var(--teal2);color:var(--teal);display:grid;place-items:center;font-weight:850;margin-bottom:12px}
+.guide-card h3{margin:0 0 6px;font-size:13px;color:var(--navy)}
+.guide-card p{margin:0;color:var(--muted);font-size:12px}
+.notice{border:1px solid #cfe5e1;background:#f0faf7;color:#37635d;padding:13px 15px;border-radius:12px;font-size:12px;margin-top:16px}
+.modal-backdrop{display:none;position:fixed;inset:0;background:#081d24a6;z-index:30;padding:20px;overflow:auto;align-items:flex-start;justify-content:center}
+.modal-backdrop.open{display:flex}
+.modal{width:min(760px,100%);background:white;border-radius:20px;box-shadow:0 25px 80px #06182066;margin:auto;overflow:hidden}
+.modal-sm{width:min(540px,100%)}
+.modal-head{padding:19px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.modal-head h2{margin:0;font-size:17px;color:var(--navy)}
+.modal-body{padding:20px 22px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-field{display:grid;gap:6px}
+.form-field.full{grid-column:1/-1}
+.form-field label{font-size:11px;font-weight:800;color:#536970}
+.form-field input,.form-field select,.form-field textarea{width:100%}
+.form-field textarea{min-height:75px;resize:vertical}
+.form-help{font-size:10px;color:var(--muted)}
+.photo-box{border:1px dashed #cbdadd;border-radius:12px;padding:11px;background:#fafcfc;display:grid;gap:7px}
+.photo-box input[type=file]{padding:4px;border:0;background:transparent;font-size:11px}
+.photo-url-input{font-size:11px;padding:7px 9px}
+.photo-preview{display:flex;gap:8px;align-items:center}
+.photo-preview img{width:68px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.photo-preview span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.modal-foot{padding:15px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.detail-item{padding:12px;border:1px solid var(--line);border-radius:11px;min-width:0}
+.detail-item.full{grid-column:1/-1}
+.detail-label{font-size:10px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.detail-value{font-size:12px;color:var(--navy);font-weight:650;margin-top:5px;overflow-wrap:anywhere}
+.detail-photos{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+.detail-photo-card{display:grid;gap:5px;width:136px}
+.detail-photo-card img{width:136px;height:104px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#f3f7f8}
+.detail-photo-fallback{width:136px;height:104px;border-radius:10px;border:1px dashed #cbdadd;display:grid;place-items:center;text-align:center;padding:8px;font-size:11px;color:var(--teal);background:#f5faf9;text-decoration:none;font-weight:700}
+.meta-box{margin-top:14px;border:1px solid var(--line);background:#f8fbfb;border-radius:12px;padding:12px;font-size:11px;color:#4a6067;display:grid;gap:5px}
+.meta-box code{background:#e8f1f2;padding:1px 5px;border-radius:5px;font-size:11px;color:var(--navy)}
+.toast{position:fixed;right:22px;bottom:22px;z-index:60;background:var(--navy);color:white;padding:12px 16px;border-radius:11px;box-shadow:var(--shadow);font-size:12px;display:none;max-width:380px}
+.toast.show{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.footer-note{text-align:center;color:#91a0a5;font-size:10px;padding:22px 0 0}
+@media(max-width:1050px){.app{grid-template-columns:210px minmax(0,1fr)}.content{padding:24px 22px}.topbar{padding:0 22px}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){
+ .app{display:block;padding-bottom:68px}.sidebar{position:fixed;z-index:20;top:auto;bottom:0;left:0;right:0;height:64px;padding:6px 8px;background:var(--navy);display:block}
+ .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+ .nav button{height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:10px;border-radius:9px;text-align:center}
+ .nav-ico{font-size:16px;width:auto}.nav button.active{box-shadow:inset 0 2px #54d3bd}
+ .topbar{height:68px;padding:0 14px}.crumb{font-size:10px}.page-title{font-size:15px}.top-actions .btn{padding:8px 9px;font-size:11px}.desktop-label{display:none}
+ .content{padding:18px 14px 28px}.welcome{align-items:flex-start;flex-direction:column;margin-bottom:16px}.welcome h1{font-size:22px}.welcome p{font-size:12px}
+ .welcome .btn{width:100%}.kpi-grid{gap:9px}.kpi{padding:13px;border-radius:14px}.kpi-num{font-size:25px}.kpi-top{font-size:10px}.kpi-icon{width:29px;height:29px}
+ .dashboard-grid,.holiday-grid,.guide-grid{grid-template-columns:1fr}.panel-head{padding:15px}.panel-body{padding:14px}.status-row{grid-template-columns:112px 1fr 24px;gap:8px}
+ .toolbar{padding:12px;gap:7px}.search{min-width:100%;flex-basis:100%}.toolbar select{flex:1;min-width:0}
+ .table-wrap{display:none}.mobile-list{display:grid}.panel{border-radius:15px}
+ .form-grid,.detail-grid{grid-template-columns:1fr}.form-field.full,.detail-item.full{grid-column:auto}
+ .modal-backdrop{padding:8px}.modal{border-radius:16px}.modal-body{padding:16px}.modal-head,.modal-foot{padding:15px 16px}
+ .modal-foot .btn{flex:1}.row-actions .btn{flex:1}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">LJR</div>
+      <div><div class="brand-name">Lestari Jaya Raya</div><div class="brand-sub">Fleet maintenance control</div></div>
+    </div>
+    <div>
+      <div class="nav-label">MENU UTAMA</div>
+      <nav class="nav">
+        <button class="active" data-page="dashboard"><span class="nav-ico">▦</span>Dashboard</button>
+        <button data-page="monitoring"><span class="nav-ico">☷</span>Monitoring</button>
+        <button data-page="holidays"><span class="nav-ico">▣</span>Hari Libur</button>
+        <button data-page="guide"><span class="nav-ico">ⓘ</span>Panduan</button>
+      </nav>
+    </div>
+    <div class="sidebar-foot">
+      <button type="button" class="sidebar-conn-btn" id="sidebar-db-btn">
+        <span>⚙ Koneksi Database</span>
+        <span id="sidebar-conn-tag">Lokal</span>
+      </button>
+      <div><strong>MONITORING PERBAIKAN</strong>Google Sheets &amp; Drive · 2026</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumb">
+          <span>Operasional / <span id="crumb-current">Dashboard</span></span>
+          <button type="button" class="conn-pill" id="conn-pill" title="Pengaturan koneksi Google Sheets">
+            <span class="conn-dot"></span><span id="conn-label">Mode Lokal</span>
+          </button>
+        </div>
+        <div class="page-title" id="top-title">Dashboard Monitoring</div>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-ghost" id="sync-btn" title="Muat ulang data dari Google Sheets">↻ <span class="desktop-label">Sinkronkan</span></button>
+        <button class="btn btn-ghost" id="export-btn" title="Unduh data CSV">↓ <span class="desktop-label">Ekspor</span></button>
+        <button class="btn btn-primary" id="top-add">＋ <span class="desktop-label">Tambah Issue</span></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="offline-banner" id="offline-banner">
+        <div><strong>Mode Lokal (Pratinjau):</strong> Aplikasi belum terhubung ke URL Google Apps Script. Data yang tampil hanya tersimpan di browser ini.</div>
+        <button type="button" class="btn btn-sm btn-primary" id="banner-connect-btn">⚙ Hubungkan Google Sheets</button>
+      </div>
+
+      <section class="section active" id="page-dashboard">
+        <div class="welcome">
+          <div><h1>Ringkasan Perbaikan Motor Box</h1><p>Pantau status kerusakan unit, progres tindakan, dan ketepatan penyelesaian SLA secara real-time.</p></div>
+          <button class="btn btn-primary" id="dash-add">＋ Tambah Issue Baru</button>
+        </div>
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Distribusi Status Pekerjaan</div><div class="panel-sub">Jumlah issue berdasarkan status terakhir</div></div><span class="mini-badge" id="status-total">0 issue</span></div>
+            <div class="panel-body" id="status-chart"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Ketepatan Penyelesaian</div><div class="panel-sub">Pemantauan target dan realisasi</div></div></div>
+            <div class="panel-body"><div class="sla-list" id="sla-summary"></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">Issue per Cabang</div><div class="panel-sub">Cabang dengan jumlah laporan terbanyak</div></div><button class="btn btn-sm" id="go-monitoring">Lihat semua →</button></div>
+          <div class="panel-body"><div class="branch-list" id="branch-summary"></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="page-monitoring">
+        <div class="welcome">
+          <div><h1>Data Monitoring</h1><p>Kelola laporan kerusakan dan pembaruan penyelesaian setiap unit.</p></div>
+          <button class="btn btn-primary" id="list-add">＋ Tambah Issue</button>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="search"><span class="search-icon">⌕</span><input id="search-input" class="field" type="search" placeholder="Cari cabang, nopol, kerusakan, action plan..."></div>
+            <select id="filter-status" class="field"><option value="">Semua Status</option></select>
+            <select id="filter-sla" class="field">
+              <option value="">Semua Ketepatan</option><option>Tepat Waktu</option><option>Terlambat</option><option>Lewat Target</option><option>Belum Selesai</option><option>Target belum diatur</option><option>Tanggal selesai belum diisi</option>
+            </select>
+            <select id="filter-branch" class="field"><option value="">Semua Cabang</option></select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>No.</th><th>Cabang / Nopol</th><th>Issue / Kerusakan</th><th>Tanggal Laporan</th><th>Target</th><th>Actual</th><th>Status</th><th>Ketepatan</th><th>Aksi</th></tr></thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+          <div class="mobile-list" id="mobile-list"></div>
+          <div class="empty" id="empty-state" style="display:none"><strong>Data tidak ditemukan</strong>Ubah kata kunci atau filter, atau tambahkan issue baru.</div>
+          <div class="panel-head" style="border-top:1px solid var(--line);border-bottom:0"><div class="panel-sub" id="result-count">Menampilkan 0 issue</div><button class="btn btn-sm" id="clear-filter">Reset Filter</button></div>
+        </div>
+      </section>
+
+      <section class="section" id="page-holidays">
+        <div class="welcome"><div><h1>Pengaturan Hari Libur</h1><p>Hari libur disinkronkan ke sheet Hari Libur dan tidak dihitung dalam perhitungan SLA hari kerja.</p></div></div>
+        <div class="holiday-grid">
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Daftar Hari Libur</div><div class="panel-sub">Tanggal yang dikecualikan dari perhitungan SLA</div></div></div>
+            <div class="panel-body"><div class="holiday-list" id="holiday-list"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Tambah Hari Libur</div><div class="panel-sub">Perubahan akan memperbarui target penyelesaian</div></div></div>
+            <div class="panel-body">
+              <form id="holiday-form" class="form-grid">
+                <div class="form-field full"><label for="holiday-date">Tanggal</label><input type="date" id="holiday-date" required></div>
+                <div class="form-field full"><label for="holiday-name">Keterangan</label><input id="holiday-name" placeholder="Contoh: Hari Raya Idulfitri" required></div>
+                <div class="form-field full"><button class="btn btn-primary" id="save-holiday-btn" type="submit">＋ Simpan Hari Libur</button></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="page-guide">
+        <div class="welcome"><div><h1>Panduan Penggunaan</h1><p>Petunjuk pengelolaan data monitoring perbaikan motor box terhubung Google Sheets &amp; Drive.</p></div></div>
+        <div class="guide-grid">
+          <div class="guide-card"><div class="guide-num">01</div><h3>Input &amp; sinkronisasi sheet</h3><p>Tambahkan cabang, nomor polisi, uraian kerusakan, bukti foto, action plan, tanggal laporan, dan SLA dalam hari kerja. Data tersimpan langsung ke Google Sheets.</p></div>
+          <div class="guide-card"><div class="guide-num">02</div><h3>Perhitungan target otomatis</h3><p>Target penyelesaian dihitung dari tanggal laporan ditambah SLA. Sabtu, Minggu, dan tanggal pada menu Hari Libur tidak dihitung.</p></div>
+          <div class="guide-card"><div class="guide-num">03</div><h3>Pembaruan progres</h3><p>Ubah status sesuai kondisi penanganan. Pilih Done dan masukkan tanggal aktual ketika perbaikan benar-benar selesai.</p></div>
+          <div class="guide-card"><div class="guide-num">04</div><h3>Dokumentasi foto ke Drive</h3><p>Foto yang diunggah otomatis dikompresi, disimpan ke Google Drive, dan hanya link Google Drive-nya yang ditulis ke sel Google Sheets agar sheet tetap ringan.</p></div>
+          <div class="guide-card"><div class="guide-num">05</div><h3>Evaluasi SLA</h3><p>Tepat Waktu berarti tanggal aktual sama dengan atau sebelum target. Terlambat berarti melewati target. Issue terbuka yang melewati target ditandai Lewat Target.</p></div>
+          <div class="guide-card"><div class="guide-num">06</div><h3>Ekspor &amp; cadangan</h3><p>Gunakan tombol Ekspor untuk mengunduh laporan CSV untuk Excel, atau Cadangkan Data (JSON) sebagai arsip lengkap.</p></div>
+        </div>
+        <div class="notice"><strong>Status database:</strong> Saat terhubung ke Google Apps Script (<code>Code.gs</code>), seluruh perubahan data laporan dan hari libur langsung tersimpan ke Google Sheets dan file foto diunggah ke Google Drive secara terpusat untuk semua perangkat.</div>
+        <div class="panel" style="margin-top:14px">
+          <div class="panel-head"><div><div class="panel-title">Koneksi &amp; Cadangan Data</div><div class="panel-sub">Kelola koneksi Google Apps Script, ekspor CSV, atau cadangkan JSON.</div></div></div>
+          <div class="panel-body" style="display:flex;gap:9px;flex-wrap:wrap">
+            <button class="btn btn-primary" id="guide-db-btn">⚙ Koneksi Database</button>
+            <button class="btn" id="backup-json">↓ Cadangkan Data (JSON)</button>
+            <button class="btn" id="restore-json">↑ Pulihkan Data (JSON, Mode Lokal)</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="footer-note">Lestari Jaya Raya · Monitoring Kerusakan Unit dan Penyelesaian Unit Dedicated</div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head"><h2 id="modal-title">Tambah Issue</h2><button type="button" class="icon-btn" id="modal-close" aria-label="Tutup">✕</button></div>
+    <form id="issue-form">
+      <div class="modal-body"><div class="form-grid" id="form-fields"></div></div>
+      <div class="modal-foot"><button type="button" class="btn" id="modal-cancel">Batal</button><button type="submit" class="btn btn-primary" id="save-issue">Simpan Data</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="detail-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-head"><h2 id="detail-title">Detail Issue</h2><button type="button" class="icon-btn" id="detail-close" aria-label="Tutup">✕</button></div>
+    <div class="modal-body" id="detail-body"></div>
+    <div class="modal-foot"><button type="button" class="btn" id="detail-close-2">Tutup</button><button type="button" class="btn btn-primary" id="detail-edit">Edit Issue</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="db-backdrop">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="db-title">
+    <div class="modal-head"><h2 id="db-title">⚙ Koneksi Database Google Sheets</h2><button type="button" class="icon-btn" id="db-close" aria-label="Tutup">✕</button></div>
+    <div class="modal-body">
+      <p style="margin:0 0 12px;color:var(--muted);font-size:12px" id="db-desc">
+        Hubungkan aplikasi ini ke Web App <b>Google Apps Script (<code>Code.gs</code>)</b> agar seluruh data tersimpan di Google Sheets dan foto tersimpan di Google Drive.
+      </p>
+      <div class="form-field full">
+        <label for="api-url-input">URL Web App Google Apps Script</label>
+        <input id="api-url-input" placeholder="https://script.google.com/macros/s/.../exec">
+        <div class="form-help">Kosongkan untuk menjalankan Mode Lokal (penyimpanan browser saja).</div>
+      </div>
+      <div class="meta-box" id="db-meta-box">Belum ada informasi koneksi server.</div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="db-disconnect">Mode Lokal</button>
+      <button type="button" class="btn" id="db-cancel">Tutup</button>
+      <button type="button" class="btn btn-primary" id="db-save">Uji &amp; Simpan Koneksi</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="restore-file" accept=".json,application/json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+// URL Web App Google Apps Script (terhubung ke Google Sheets & Google Drive):
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbxzZ3IVz2o1rd_N4OqTGYf0zvtJwcixGy3DScPznn-C0adxmrd4__p7-30wgg7QpG2P/exec";
+
+const LOCAL_STORE_KEY = "motorbox-monitor-data-v1";
+const API_URL_KEY = "motorbox-api-url-v1";
+const BASE_STATUSES = ["Belum Diproses", "Dalam Proses", "Menunggu Bukti", "Menunggu Bengkel", "Done"];
+
+const SEED = {
+  items: [
+    { id: "MB-009", branch: "Medan", plate: "B 5916 TMZ", issue: "Lapisan Thermal Koyak & Berkarat", evidencePhoto: "", actionPlan: "Sedang Minta bukti foto kerusakan dari KSL", reportDate: "2026-12-07", sla: 30, actualDate: "", status: "Dalam Proses", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-010", branch: "Kupang", plate: "B 5346 TMY", issue: "Lapisan Thermal Bolong, tutupan gembok berkarat", evidencePhoto: "", actionPlan: "Sedang Minta bukti foto kerusakan dari KSL", reportDate: "2026-12-07", sla: 30, actualDate: "", status: "Dalam Proses", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-011", branch: "Kupang", plate: "B 5346 TMY", issue: "kondisi motor tempat duduk sobek", evidencePhoto: "", actionPlan: "Sudah info kurir utk di jadwalkan perbaiaknnya", reportDate: "2026-12-07", sla: 7, actualDate: "", status: "Menunggu Bengkel", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-012", branch: "Kupang", plate: "B 5346 TMY", issue: "lampu depan utama tidak ada", evidencePhoto: "", actionPlan: "Sudah info kurir utk di jadwalkan perbaiaknnya", reportDate: "2026-12-07", sla: 7, actualDate: "", status: "Menunggu Bengkel", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-013", branch: "Semarang", plate: "B 5989 TWJ", issue: "gas tidak terkontrol (auto kecepatan tinggi) - sehingga menabrak motor lain menyebabkan", evidencePhoto: "", actionPlan: "Besok 9 November akan dibawa kebengkel", reportDate: "2026-12-07", sla: 7, actualDate: "", status: "Menunggu Bengkel", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-014", branch: "Semarang", plate: "B 5989 TWJ", issue: "Sepatbor belakang patah", evidencePhoto: "", actionPlan: "Besok 9 November akan dibawa kebengkel", reportDate: "2026-12-07", sla: 7, actualDate: "", status: "Menunggu Bengkel", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-015", branch: "Semarang", plate: "B 5989 TWJ", issue: "lampu sen kanan kiri belakang patah,", evidencePhoto: "", actionPlan: "Besok 9 November akan dibawa kebengkel", reportDate: "2026-12-07", sla: 7, actualDate: "", status: "Menunggu Bengkel", repairPhoto1: "", repairPhoto2: "" },
+    { id: "MB-016", branch: "Semarang", plate: "B 5989 TWJ", issue: "besi penyangga box patah", evidencePhoto: "", actionPlan: "Bawa kebengkel Las", reportDate: "2026-12-07", sla: 2, actualDate: "2026-12-08", status: "Done", repairPhoto1: "", repairPhoto2: "" }
+  ],
+  holidays: [
+    { date: "2026-12-25", name: "Natal" },
+    { date: "2027-01-01", name: "Tahun Baru" }
+  ]
+};
+
+let state = loadLocalState();
+let serverMeta = null;
+let currentPage = "dashboard";
+let editingId = null;
+let detailId = null;
+let isSaving = false;
+let connState = { status: "local", message: "" };
+
+function isGasHost() {
+  return typeof window.google !== "undefined" && Boolean(window.google.script && window.google.script.run);
+}
+
+function getApiUrl() {
+  return (localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL || "").trim();
+}
+
+function isRemoteConfigured() {
+  return isGasHost() || Boolean(getApiUrl());
+}
+
+function loadLocalState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || "null");
+    if (saved && Array.isArray(saved.items) && Array.isArray(saved.holidays)) return saved;
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(SEED));
+}
+
+function persistLocal() {
+  try {
+    localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast("Penyimpanan browser penuh. Ekspor data dan kurangi ukuran foto.");
+  }
+}
+
+function updateConnectionUi() {
+  const pill = document.getElementById("conn-pill");
+  const label = document.getElementById("conn-label");
+  const tag = document.getElementById("sidebar-conn-tag");
+  const banner = document.getElementById("offline-banner");
+
+  pill.className = "conn-pill";
+  if (connState.status === "syncing") {
+    pill.classList.add("syncing");
+    label.textContent = "Menyinkronkan...";
+    tag.textContent = "Sync...";
+  } else if (connState.status === "online") {
+    pill.classList.add("online");
+    label.textContent = isGasHost() ? "Google Apps Script" : "Google Sheets";
+    tag.textContent = "Online";
+    banner.classList.remove("show");
+  } else if (connState.status === "error") {
+    pill.classList.add("error");
+    label.textContent = "Gagal Sinkron";
+    tag.textContent = "Error";
+    banner.classList.remove("show");
+  } else {
+    label.textContent = "Mode Lokal";
+    tag.textContent = "Lokal";
+    banner.classList.toggle("show", !isRemoteConfigured());
+  }
+}
+
+function callServer(action, arg) {
+  if (isGasHost()) {
+    return new Promise((resolve, reject) => {
+      window.google.script.run
+        .withSuccessHandler(res => resolve(res))
+        .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))
+        .apiDispatch(action, arg);
+    });
+  }
+
+  const apiUrl = getApiUrl();
+  if (apiUrl) {
+    return fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: action, arg: arg })
+    }).then(async r => {
+      const text = await r.text();
+      let res;
+      try {
+        res = JSON.parse(text);
+      } catch (e) {
+        throw new Error("Respons server bukan JSON valid. Pastikan URL /exec & deployment Apps Script benar.");
+      }
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || "Permintaan ke Google Apps Script gagal.");
+      }
+      return res.data;
+    });
+  }
+
+  return Promise.reject(new Error("Belum terhubung ke Google Apps Script."));
+}
+
+function renderActivePage() {
+  renderDashboard();
+  if (currentPage === "monitoring") renderMonitoring();
+  if (currentPage === "holidays") renderHolidays();
+}
+
+async function syncFromServer(showSuccessToast = false) {
+  if (!isRemoteConfigured()) {
+    state = loadLocalState();
+    serverMeta = null;
+    connState = { status: "local", message: "" };
+    updateConnectionUi();
+    renderActivePage();
+    return false;
+  }
+
+  connState = { status: "syncing", message: "" };
+  updateConnectionUi();
+  const syncBtn = document.getElementById("sync-btn");
+  syncBtn.disabled = true;
+
+  try {
+    const data = await callServer("apiBootstrap", null);
+    state = {
+      items: Array.isArray(data.items) ? data.items : [],
+      holidays: Array.isArray(data.holidays) ? data.holidays : []
+    };
+    serverMeta = data.meta || null;
+    connState = { status: "online", message: "" };
+    updateConnectionUi();
+    renderActivePage();
+    if (showSuccessToast) toast("Data tersinkron dengan Google Sheets.");
+    return true;
+  } catch (err) {
+    connState = { status: "error", message: err.message || String(err) };
+    updateConnectionUi();
+    toast("Gagal memuat dari Google Sheets: " + (err.message || err));
+    return false;
+  } finally {
+    syncBtn.disabled = false;
+  }
+}
+
+// ===== Date & SLA Helpers =====
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function parseDate(s) {
+  if (!s) return null;
+  const parts = String(s).split("-").map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+}
+
+function isoDate(d) {
+  if (!d) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatDate(s) {
+  const d = parseDate(s);
+  if (!d) return "—";
+  return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(d);
+}
+
+function addWorkingDays(startISO, days) {
+  const start = parseDate(startISO);
+  if (!start || days === "" || days === null || days === undefined || Number.isNaN(Number(days))) return "";
+  const n = Math.max(0, Math.floor(Number(days)));
+  const d = new Date(start);
+  if (n === 0) return isoDate(d);
+  const off = new Set(state.holidays.map(h => h.date));
+  let count = 0, guard = 0;
+  while (count < n && guard < 2000) {
+    d.setDate(d.getDate() + 1);
+    guard++;
+    const weekday = d.getDay();
+    if (weekday !== 0 && weekday !== 6 && !off.has(isoDate(d))) count++;
+  }
+  return isoDate(d);
+}
+
+function targetDate(item) {
+  if (item && item.targetDate && parseDate(item.targetDate)) return item.targetDate;
+  return addWorkingDays(item.reportDate, item.sla);
+}
+
+function timeliness(item) {
+  if (!item.issue) return "";
+  const target = targetDate(item);
+  if (!target) return "Target belum diatur";
+  if (item.actualDate) return item.actualDate <= target ? "Tepat Waktu" : "Terlambat";
+  if (item.status === "Done") return "Tanggal selesai belum diisi";
+  return todayISO() > target ? "Lewat Target" : "Belum Selesai";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function allStatuses() {
+  const set = new Set(BASE_STATUSES);
+  state.items.forEach(x => { if (x.status) set.add(x.status); });
+  return [...set];
+}
+
+function statusClass(status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "done" || s === "selesai") return "pill-done";
+  if (s === "dalam proses" || s === "on progress") return "pill-process";
+  if (s.includes("menunggu") || s === "pending") return "pill-wait";
+  return "pill-neutral";
+}
+
+function slaClass(value) {
+  if (value === "Tepat Waktu") return "sla-on";
+  if (value === "Terlambat" || value === "Lewat Target") return "sla-late";
+  if (value === "Target belum diatur" || value === "Tanggal selesai belum diisi") return "sla-target";
+  return "sla-open";
+}
+
+function badge(text, cls) {
+  return `<span class="${cls}">${escapeHTML(text || "—")}</span>`;
+}
+
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+// ===== Google Drive & Photo Helpers =====
+
+function cleanPhotoValue(val) {
+  const s = String(val || "").trim();
+  if (!s || /^#(VALUE|REF|NAME|N\/A|DIV\/0|NUM|ERROR|NULL)!?(\?)?$/i.test(s)) return "";
+  return s;
+}
+
+function extractDriveFileId(url) {
+  const s = cleanPhotoValue(url);
+  if (!s) return "";
+  let m = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  return "";
+}
+
+function resolvePhotoPreviewUrl(val) {
+  const s = cleanPhotoValue(val);
+  if (!s) return "";
+  if (s.startsWith("data:image/")) return s;
+  const driveId = extractDriveFileId(s);
+  if (driveId) return `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`;
+  return s;
+}
+
+function resolvePhotoLinkUrl(val) {
+  const s = cleanPhotoValue(val);
+  if (!s) return "";
+  const driveId = extractDriveFileId(s);
+  if (driveId) return `https://drive.google.com/file/d/${driveId}/view`;
+  return s;
+}
+
+function isSafeHttpOrDataUrl(url) {
+  return /^(https?:\/\/|data:image\/)/i.test(String(url || "").trim());
+}
+
+function photoCount(item) {
+  return [item.evidencePhoto, item.repairPhoto1, item.repairPhoto2].map(cleanPhotoValue).filter(Boolean).length;
+}
+
+// ===== Navigation & Rendering =====
+
+function goPage(page) {
+  currentPage = page;
+  document.querySelectorAll(".section").forEach(el => el.classList.toggle("active", el.id === "page-" + page));
+  document.querySelectorAll(".nav button").forEach(el => el.classList.toggle("active", el.dataset.page === page));
+  const titles = {
+    dashboard: "Dashboard Monitoring",
+    monitoring: "Data Monitoring",
+    holidays: "Pengaturan Hari Libur",
+    guide: "Panduan Penggunaan"
+  };
+  document.getElementById("top-title").textContent = titles[page];
+  document.getElementById("crumb-current").textContent = titles[page];
+  if (page === "dashboard") renderDashboard();
+  if (page === "monitoring") renderMonitoring();
+  if (page === "holidays") renderHolidays();
+}
+
+function counts() {
+  const active = state.items.filter(x => x.issue);
+  const total = active.length;
+  const done = active.filter(x => x.status === "Done").length;
+  const late = active.filter(x => ["Terlambat", "Lewat Target"].includes(timeliness(x))).length;
+  const ontime = active.filter(x => timeliness(x) === "Tepat Waktu").length;
+  const pending = total - done;
+  return { total, done, late, ontime, pending };
+}
+
+function renderDashboard() {
+  const c = counts();
+  const kpis = [
+    ["Total Issue", c.total, "Seluruh laporan kerusakan", "▤", ""],
+    ["Status Done", c.done, `${c.total ? Math.round(c.done / c.total * 100) : 0}% dari total issue`, "✓", "good"],
+    ["Belum Done", c.pending, "Issue yang masih perlu ditangani", "◷", "warn"],
+    ["Terlambat / Lewat Target", c.late, "Perlu tindak lanjut segera", "!", "bad"]
+  ];
+  document.getElementById("kpi-grid").innerHTML = kpis.map(k =>
+    `<div class="kpi ${k[4]}"><div class="kpi-top"><span>${k[0]}</span><span class="kpi-icon">${k[3]}</span></div><div class="kpi-num">${k[1]}</div><div class="kpi-foot">${k[2]}</div></div>`
+  ).join("");
+  document.getElementById("status-total").textContent = `${c.total} issue`;
+
+  const statuses = allStatuses();
+  const statusCounts = statuses.map(s => ({ name: s, count: state.items.filter(x => x.issue && x.status === s).length }));
+  const max = Math.max(1, ...statusCounts.map(x => x.count));
+  document.getElementById("status-chart").innerHTML = statusCounts.map(x =>
+    `<div class="status-row"><div class="status-name">${escapeHTML(x.name)}</div><div class="track"><div class="fill" style="width:${x.count / max * 100}%"></div></div><div class="status-count">${x.count}</div></div>`
+  ).join("");
+
+  const slaItems = [
+    ["Tepat Waktu", state.items.filter(x => timeliness(x) === "Tepat Waktu").length, "#17845b"],
+    ["Terlambat", state.items.filter(x => timeliness(x) === "Terlambat").length, "#b74444"],
+    ["Lewat Target", state.items.filter(x => timeliness(x) === "Lewat Target").length, "#d16b55"],
+    ["Belum Selesai", state.items.filter(x => timeliness(x) === "Belum Selesai").length, "#2b6cb0"],
+    ["Target belum diatur", state.items.filter(x => timeliness(x) === "Target belum diatur").length, "#a96b0b"]
+  ];
+  document.getElementById("sla-summary").innerHTML = slaItems.map(x =>
+    `<div class="sla-item"><div class="sla-left"><span class="dot" style="background:${x[2]}"></span>${x[0]}</div><div class="sla-value">${x[1]}</div></div>`
+  ).join("");
+
+  const branches = {};
+  state.items.filter(x => x.issue).forEach(x => {
+    const b = x.branch || "Tidak diisi";
+    branches[b] = (branches[b] || 0) + 1;
+  });
+  const branchRows = Object.entries(branches).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  document.getElementById("branch-summary").innerHTML = branchRows.length
+    ? branchRows.map(([b, n]) => `<div class="branch-item"><strong>${escapeHTML(b)}</strong><span class="mini-badge">${n} issue</span></div>`).join("")
+    : `<div class="empty">Belum ada data cabang.</div>`;
+}
+
+function filteredItems() {
+  const q = (document.getElementById("search-input")?.value || "").toLowerCase().trim();
+  const status = document.getElementById("filter-status")?.value || "";
+  const sla = document.getElementById("filter-sla")?.value || "";
+  const branch = document.getElementById("filter-branch")?.value || "";
+  return state.items.filter(x => {
+    const searchText = [x.id, x.branch, x.plate, x.issue, x.actionPlan].join(" ").toLowerCase();
+    return (!q || searchText.includes(q)) && (!status || x.status === status) && (!sla || timeliness(x) === sla) && (!branch || x.branch === branch);
+  }).sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
+}
+
+function renderFilterOptions() {
+  const st = document.getElementById("filter-status");
+  const br = document.getElementById("filter-branch");
+  const oldSt = st.value, oldBr = br.value;
+  st.innerHTML = '<option value="">Semua Status</option>' + allStatuses().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
+  br.innerHTML = '<option value="">Semua Cabang</option>' + [...new Set(state.items.map(x => x.branch).filter(Boolean))].sort().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
+  st.value = oldSt;
+  br.value = oldBr;
+}
+
+function renderMonitoring() {
+  renderFilterOptions();
+  const rows = filteredItems();
+  document.getElementById("result-count").textContent = `Menampilkan ${rows.length} dari ${state.items.filter(x => x.issue).length} issue`;
+  document.getElementById("empty-state").style.display = rows.length ? "none" : "block";
+  document.querySelector(".table-wrap").style.display = rows.length ? "block" : "none";
+  document.getElementById("mobile-list").style.display = "none";
+
+  document.getElementById("table-body").innerHTML = rows.map((x, i) => {
+    const sla = timeliness(x), target = targetDate(x), pCount = photoCount(x);
+    return `<tr>
+      <td>${i + 1}</td>
+      <td><div class="cell-main">${escapeHTML(x.branch || "—")}</div><div class="cell-sub">${escapeHTML(x.plate || "—")}</div></td>
+      <td>
+        <div class="cell-main issue-cell">${escapeHTML(x.issue)}</div>
+        <div class="cell-sub">${escapeHTML(x.actionPlan || "Action plan belum diisi")}</div>
+        ${pCount ? `<span class="photo-chip">📷 ${pCount} foto</span>` : ""}
+      </td>
+      <td>${formatDate(x.reportDate)}</td><td>${formatDate(target)}</td><td>${formatDate(x.actualDate)}</td>
+      <td>${badge(x.status, statusClass(x.status))}</td><td>${badge(sla, slaClass(sla))}</td>
+      <td><div class="row-actions">
+        <button class="icon-btn" title="Detail" onclick="showDetail('${escapeHTML(x.id)}')">↗</button>
+        <button class="icon-btn" title="Edit" onclick="openEditor('${escapeHTML(x.id)}')">✎</button>
+        <button class="icon-btn" title="Hapus" onclick="deleteIssue('${escapeHTML(x.id)}')">×</button>
+      </div></td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("mobile-list").innerHTML = rows.map(x => {
+    const sla = timeliness(x), pCount = photoCount(x);
+    return `<div class="mobile-card">
+      <div class="mobile-card-top"><div><h3>${escapeHTML(x.branch)} · ${escapeHTML(x.plate)}</h3><p>${escapeHTML(x.issue)}</p></div>${badge(x.status, statusClass(x.status))}</div>
+      <div class="mobile-meta">
+        <div>Tanggal laporan<b>${formatDate(x.reportDate)}</b></div>
+        <div>Target penyelesaian<b>${formatDate(targetDate(x))}</b></div>
+        <div>Actual<b>${formatDate(x.actualDate)}</b></div>
+        <div>Ketepatan<b>${badge(sla, slaClass(sla))}</b></div>
+      </div>
+      ${pCount ? `<div style="margin-top:8px"><span class="photo-chip">📷 ${pCount} dokumentasi foto</span></div>` : ""}
+      <div class="mobile-actions">
+        <button class="btn btn-sm" onclick="showDetail('${escapeHTML(x.id)}')">Detail</button>
+        <button class="btn btn-sm" onclick="openEditor('${escapeHTML(x.id)}')">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteIssue('${escapeHTML(x.id)}')">Hapus</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  if (window.matchMedia("(max-width:760px)").matches) {
+    document.querySelector(".table-wrap").style.display = "none";
+    document.getElementById("mobile-list").style.display = rows.length ? "grid" : "none";
+  }
+}
+
+function renderHolidays() {
+  const sorted = [...state.holidays].sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById("holiday-list").innerHTML = sorted.length
+    ? sorted.map(h => `<div class="holiday-row"><div><strong>${formatDate(h.date)}</strong><br><span>${escapeHTML(h.name)}</span></div><button class="icon-btn" title="Hapus hari libur" onclick="removeHoliday('${escapeHTML(h.date)}')">×</button></div>`).join("")
+    : `<div class="empty">Belum ada hari libur yang dicatat.</div>`;
+}
+
+// ===== Issue Editor & Detail Modals =====
+
+function openEditor(id = null) {
+  editingId = id;
+  const item = id ? state.items.find(x => x.id === id) : null;
+  document.getElementById("modal-title").textContent = item ? "Edit Issue" : "Tambah Issue Baru";
+  const fields = document.getElementById("form-fields");
+  const val = key => escapeHTML(item?.[key] ?? "");
+
+  const photoField = (key, label) => {
+    const rawVal = cleanPhotoValue(item?.[key]);
+    const previewUrl = resolvePhotoPreviewUrl(rawVal);
+    const linkUrl = resolvePhotoLinkUrl(rawVal);
+    const isLink = rawVal && !rawVal.startsWith("data:image/") && isSafeHttpOrDataUrl(linkUrl);
+    return `<div class="form-field">
+      <label>${label}</label>
+      <div class="photo-box">
+        <input type="file" id="${key}-file" accept="image/*">
+        <input type="url" class="photo-url-input" id="${key}-url" placeholder="Atau tempel link Google Drive / URL foto" value="${rawVal.startsWith("data:image/") ? "" : escapeHTML(rawVal)}">
+        <div class="photo-preview" id="${key}-preview">
+          ${previewUrl
+            ? `<img src="${escapeHTML(previewUrl)}" alt="${escapeHTML(label)}" onerror="this.style.display='none'"><span>${isLink ? `<a href="${escapeHTML(linkUrl)}" target="_blank" rel="noopener noreferrer">Foto tersimpan di Drive ↗</a>` : "Foto tersimpan"}</span>`
+            : `<span>Belum ada foto</span>`}
+        </div>
+        <label class="form-help"><input type="checkbox" id="${key}-remove" style="width:auto" ${rawVal ? "" : "disabled"}> Hapus foto tersimpan</label>
+      </div>
+    </div>`;
+  };
+
+  const statuses = allStatuses();
+  const currentStatus = item?.status || "Belum Diproses";
+
+  fields.innerHTML = `
+    <div class="form-field"><label for="f-branch">Cabang *</label><input id="f-branch" required value="${val("branch")}" placeholder="Nama cabang"></div>
+    <div class="form-field"><label for="f-plate">Nomor Polisi *</label><input id="f-plate" required value="${val("plate")}" placeholder="Contoh: B 1234 XYZ"></div>
+    <div class="form-field full"><label for="f-issue">Issue / Kerusakan *</label><textarea id="f-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
+    ${photoField("evidencePhoto", "Bukti Foto Kerusakan")}
+    <div class="form-field"><label for="f-actionPlan">Action Plan</label><textarea id="f-actionPlan" placeholder="Rencana tindakan perbaikan">${val("actionPlan")}</textarea></div>
+    <div class="form-field"><label for="f-reportDate">Tanggal Laporan *</label><input id="f-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"></div>
+    <div class="form-field"><label for="f-sla">SLA (Hari Kerja) *</label><input id="f-sla" type="number" min="0" step="1" required value="${val("sla")}" placeholder="Contoh: 7"></div>
+    <div class="form-field"><label for="f-targetPreview">Target Penyelesaian</label><input id="f-targetPreview" readonly value="${item ? formatDate(targetDate(item)) : "Otomatis setelah tanggal & SLA diisi"}"><div class="form-help">Dihitung otomatis, tidak perlu diinput.</div></div>
+    <div class="form-field"><label for="f-actualDate">Selesai (Tanggal Aktual)</label><input id="f-actualDate" type="date" value="${val("actualDate")}"></div>
+    <div class="form-field"><label for="f-status">Status *</label><select id="f-status" required>${statuses.map(s => `<option value="${escapeHTML(s)}" ${currentStatus === s ? "selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select></div>
+    ${photoField("repairPhoto1", "Foto Perbaikan 1")}
+    ${photoField("repairPhoto2", "Foto Perbaikan 2")}
+  `;
+
+  ["reportDate", "sla"].forEach(k => document.getElementById("f-" + k).addEventListener("input", updateTargetPreview));
+  updateTargetPreview();
+
+  ["evidencePhoto", "repairPhoto1", "repairPhoto2"].forEach(key => {
+    document.getElementById(key + "-file").addEventListener("change", e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const preview = document.getElementById(key + "-preview");
+      const url = URL.createObjectURL(f);
+      preview.innerHTML = `<img src="${url}" alt="Pratinjau"><span>Siap diunggah: ${escapeHTML(f.name)}</span>`;
+      const rm = document.getElementById(key + "-remove");
+      if (rm) rm.checked = false;
+    });
+  });
+
+  document.getElementById("modal-backdrop").classList.add("open");
+}
+
+function updateTargetPreview() {
+  const date = document.getElementById("f-reportDate").value;
+  const sla = document.getElementById("f-sla").value;
+  const target = addWorkingDays(date, sla);
+  document.getElementById("f-targetPreview").value = target ? formatDate(target) : "Otomatis setelah tanggal & SLA diisi";
+}
+
+function closeEditor() {
+  if (isSaving) return;
+  document.getElementById("modal-backdrop").classList.remove("open");
+}
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageDataUrl(file) {
+  if (!file) return "";
+  if (!file.type.startsWith("image/")) throw new Error("File harus berupa gambar.");
+  const raw = await readFileAsDataURL(file);
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = reject;
+    i.src = raw;
+  });
+  const max = 1200, scale = Math.min(1, max / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.76);
+}
+
+async function prepareDriveUploadFile(file) {
+  const dataUrl = await compressImageDataUrl(file);
+  const base64 = dataUrl.split(",")[1] || "";
+  const baseName = (file.name || "foto").replace(/\.[^.]+$/, "");
+  return {
+    name: baseName + ".jpg",
+    mimeType: "image/jpeg",
+    dataBase64: base64
+  };
+}
+
+async function saveIssue(e) {
+  e.preventDefault();
+  if (isSaving) return;
+
+  const existing = editingId ? state.items.find(x => x.id === editingId) : null;
+  const get = id => document.getElementById(id).value.trim();
+  const saveBtn = document.getElementById("save-issue");
+  const cancelBtn = document.getElementById("modal-cancel");
+
+  const payload = {
+    isEdit: Boolean(existing),
+    id: existing ? existing.id : "",
+    rowNumber: existing ? existing.rowNumber : null,
+    prevSignature: existing ? { plate: existing.plate, issue: existing.issue, reportDate: existing.reportDate } : null,
+    branch: get("f-branch"),
+    plate: get("f-plate"),
+    issue: get("f-issue"),
+    actionPlan: get("f-actionPlan"),
+    reportDate: get("f-reportDate"),
+    sla: Number(get("f-sla")),
+    actualDate: get("f-actualDate"),
+    status: get("f-status")
+  };
+
+  isSaving = true;
+  saveBtn.disabled = true;
+  cancelBtn.disabled = true;
+
+  try {
+    let hasNewFile = false;
+    for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+      const file = document.getElementById(key + "-file").files[0];
+      if (file) hasNewFile = true;
+    }
+    saveBtn.textContent = (isRemoteConfigured() && hasNewFile)
+      ? "Mengunggah foto ke Drive & menyimpan..."
+      : (isRemoteConfigured() ? "Menyimpan ke Spreadsheet..." : "Menyimpan...");
+
+    if (isRemoteConfigured()) {
+      for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+        const file = document.getElementById(key + "-file").files[0];
+        const urlVal = document.getElementById(key + "-url").value.trim();
+        const remove = document.getElementById(key + "-remove").checked;
+        if (file) {
+          payload[key + "File"] = await prepareDriveUploadFile(file);
+        } else if (remove) {
+          payload["remove" + key.charAt(0).toUpperCase() + key.slice(1)] = true;
+          payload[key] = "";
+        } else if (urlVal) {
+          payload[key] = urlVal;
+        } else if (existing && existing[key] && existing[key].startsWith("data:image/")) {
+          payload[key] = existing[key];
+        } else {
+          payload[key] = "";
+        }
+      }
+
+      const res = await callServer("apiSaveIssue", payload);
+      if (res && Array.isArray(res.items)) {
+        state.items = res.items;
+      }
+      connState = { status: "online", message: "" };
+      updateConnectionUi();
+      toast(existing ? "Data issue diperbarui di Google Sheets." : "Issue baru tersimpan ke Google Sheets.");
+    } else {
+      const localItem = {
+        id: existing?.id || ("MB-" + Date.now()),
+        branch: payload.branch,
+        plate: payload.plate,
+        issue: payload.issue,
+        actionPlan: payload.actionPlan,
+        reportDate: payload.reportDate,
+        sla: payload.sla,
+        actualDate: payload.actualDate,
+        status: payload.status,
+        evidencePhoto: existing?.evidencePhoto || "",
+        repairPhoto1: existing?.repairPhoto1 || "",
+        repairPhoto2: existing?.repairPhoto2 || ""
+      };
+      for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+        const file = document.getElementById(key + "-file").files[0];
+        const urlVal = document.getElementById(key + "-url").value.trim();
+        const remove = document.getElementById(key + "-remove").checked;
+        if (file) localItem[key] = await compressImageDataUrl(file);
+        else if (remove) localItem[key] = "";
+        else if (urlVal) localItem[key] = urlVal;
+      }
+      if (existing) {
+        state.items = state.items.map(x => x.id === editingId ? localItem : x);
+        toast("Data issue berhasil diperbarui (Mode Lokal).");
+      } else {
+        state.items.push(localItem);
+        toast("Issue baru ditambahkan (Mode Lokal).");
+      }
+      persistLocal();
+    }
+
+    isSaving = false;
+    closeEditor();
+    renderActivePage();
+  } catch (err) {
+    toast(err.message || "Gagal menyimpan data.");
+  } finally {
+    isSaving = false;
+    saveBtn.disabled = false;
+    cancelBtn.disabled = false;
+    saveBtn.textContent = "Simpan Data";
+  }
+}
+
+async function deleteIssue(id) {
+  const item = state.items.find(x => x.id === id);
+  if (!item) return;
+  if (!confirm(`Hapus issue ${item.plate || ""} - ${item.issue || ""}?`)) return;
+
+  if (isRemoteConfigured()) {
+    try {
+      toast("Menghapus baris di Google Sheets...");
+      const res = await callServer("apiDeleteIssue", {
+        id: item.id,
+        rowNumber: item.rowNumber,
+        prevSignature: { plate: item.plate, issue: item.issue, reportDate: item.reportDate }
+      });
+      if (res && Array.isArray(res.items)) state.items = res.items;
+      renderActivePage();
+      toast("Data issue dihapus dari Google Sheets.");
+    } catch (err) {
+      toast("Gagal menghapus: " + (err.message || err));
+    }
+    return;
+  }
+
+  state.items = state.items.filter(x => x.id !== id);
+  persistLocal();
+  renderActivePage();
+  toast("Data issue dihapus.");
+}
+
+function renderDetailPhotoCard(label, rawUrl) {
+  const previewUrl = resolvePhotoPreviewUrl(rawUrl);
+  const linkUrl = resolvePhotoLinkUrl(rawUrl);
+  const safeHref = isSafeHttpOrDataUrl(linkUrl) ? linkUrl : "#";
+  const isData = String(rawUrl || "").startsWith("data:image/");
+  return `<div class="detail-photo-card">
+    ${isData
+      ? `<img src="${escapeHTML(previewUrl)}" alt="${escapeHTML(label)}">`
+      : `<a href="${escapeHTML(safeHref)}" target="_blank" rel="noopener noreferrer" title="Buka foto ukuran penuh">
+          <img src="${escapeHTML(previewUrl)}" alt="${escapeHTML(label)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
+          <div class="detail-photo-fallback" style="display:none">Buka Foto<br>di Google Drive ↗</div>
+        </a>`
+    }
+    <div class="form-help">${escapeHTML(label)}${!isData && safeHref !== "#" ? ` · <a href="${escapeHTML(safeHref)}" target="_blank" rel="noopener noreferrer">Buka ↗</a>` : ""}</div>
+  </div>`;
+}
+
+function showDetail(id) {
+  detailId = id;
+  const x = state.items.find(a => a.id === id);
+  if (!x) return;
+  const sla = timeliness(x);
+  const photos = [
+    ["Bukti Foto", cleanPhotoValue(x.evidencePhoto)],
+    ["Foto Perbaikan 1", cleanPhotoValue(x.repairPhoto1)],
+    ["Foto Perbaikan 2", cleanPhotoValue(x.repairPhoto2)]
+  ].filter(p => p[1]);
+
+  document.getElementById("detail-title").textContent = `${x.branch} · ${x.plate}`;
+  const item = (label, value, full = false) =>
+    `<div class="detail-item ${full ? "full" : ""}"><div class="detail-label">${label}</div><div class="detail-value">${escapeHTML(value || "—")}</div></div>`;
+
+  document.getElementById("detail-body").innerHTML = `<div class="detail-grid">
+    ${item("Issue / Kerusakan", x.issue, true)}
+    ${item("Status", x.status)}
+    ${item("Ketepatan Penyelesaian", sla)}
+    ${item("Action Plan", x.actionPlan, true)}
+    ${item("Tanggal Laporan", formatDate(x.reportDate))}
+    ${item("SLA", x.sla !== "" && x.sla !== null && x.sla !== undefined ? `${x.sla} hari kerja` : "—")}
+    ${item("Target Penyelesaian", formatDate(targetDate(x)))}
+    ${item("Actual Penyelesaian", formatDate(x.actualDate))}
+    <div class="detail-item full">
+      <div class="detail-label">Dokumentasi Foto</div>
+      ${photos.length
+        ? `<div class="detail-photos">${photos.map(p => renderDetailPhotoCard(p[0], p[1])).join("")}</div>`
+        : `<div class="detail-value">Belum ada dokumentasi foto.</div>`}
+    </div>
+  </div>`;
+  document.getElementById("detail-backdrop").classList.add("open");
+}
+
+function closeDetail() {
+  document.getElementById("detail-backdrop").classList.remove("open");
+}
+
+// ===== Holidays =====
+
+async function removeHoliday(date) {
+  if (!confirm(`Hapus hari libur ${formatDate(date)}?`)) return;
+
+  if (isRemoteConfigured()) {
+    try {
+      const res = await callServer("apiDeleteHoliday", { date: date });
+      if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
+      if (res && Array.isArray(res.items)) state.items = res.items;
+      renderActivePage();
+      toast("Hari libur dihapus dari Google Sheets; target SLA diperbarui.");
+    } catch (err) {
+      toast("Gagal menghapus hari libur: " + (err.message || err));
+    }
+    return;
+  }
+
+  state.holidays = state.holidays.filter(h => h.date !== date);
+  persistLocal();
+  renderActivePage();
+  toast("Hari libur dihapus; target SLA diperbarui.");
+}
+
+async function addHoliday(e) {
+  e.preventDefault();
+  const date = document.getElementById("holiday-date").value;
+  const name = document.getElementById("holiday-name").value.trim();
+  if (!date || !name) return;
+  if (state.holidays.some(h => h.date === date)) {
+    toast("Tanggal tersebut sudah terdaftar.");
+    return;
+  }
+
+  const btn = document.getElementById("save-holiday-btn");
+  if (isRemoteConfigured()) {
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+    try {
+      const res = await callServer("apiAddHoliday", { date: date, name: name });
+      if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
+      if (res && Array.isArray(res.items)) state.items = res.items;
+      document.getElementById("holiday-form").reset();
+      renderActivePage();
+      toast("Hari libur disimpan ke Google Sheets.");
+    } catch (err) {
+      toast("Gagal menyimpan hari libur: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "＋ Simpan Hari Libur";
+    }
+    return;
+  }
+
+  state.holidays.push({ date, name });
+  persistLocal();
+  document.getElementById("holiday-form").reset();
+  renderActivePage();
+  toast("Hari libur berhasil ditambahkan.");
+}
+
+// ===== Database Modal =====
+
+function renderDbMeta() {
+  const box = document.getElementById("db-meta-box");
+  if (isGasHost()) {
+    document.getElementById("api-url-input").disabled = true;
+    document.getElementById("api-url-input").placeholder = "Terhubung otomatis melalui Google Apps Script";
+    document.getElementById("db-disconnect").style.display = "none";
+    document.getElementById("db-save").textContent = "↻ Uji & Muat Ulang";
+  } else {
+    document.getElementById("api-url-input").disabled = false;
+    document.getElementById("api-url-input").value = getApiUrl();
+    document.getElementById("db-disconnect").style.display = "";
+    document.getElementById("db-save").textContent = "Uji & Simpan Koneksi";
+  }
+
+  if (serverMeta) {
+    box.innerHTML = `
+      <div><b>Spreadsheet:</b> ${escapeHTML(serverMeta.spreadsheetName || "—")}</div>
+      <div><b>Sheet Monitoring:</b> <code>${escapeHTML(serverMeta.monitoringSheetName || "—")}</code> (GID: ${escapeHTML(serverMeta.monitoringSheetGid)}, Baris Header: ${escapeHTML(serverMeta.headerRow)})</div>
+      <div><b>Kolom Terpetakan:</b> ${escapeHTML((serverMeta.detectedColumns || []).join(", ") || "—")}</div>
+      <div><b>Folder Drive Foto:</b> ${escapeHTML(serverMeta.driveFolderName || "—")} ${serverMeta.driveFolderId ? `(<code>${escapeHTML(serverMeta.driveFolderId)}</code>)` : ""}</div>
+      <div><b>Sinkron Terakhir:</b> ${escapeHTML(serverMeta.syncedAt || "—")}</div>
+    `;
+  } else if (connState.status === "error") {
+    box.innerHTML = `<div style="color:var(--red)"><b>Error Koneksi:</b> ${escapeHTML(connState.message)}</div>`;
+  } else {
+    box.textContent = "Belum terhubung ke server Google Apps Script. Tempel URL Web App (/exec) di atas lalu klik Uji & Simpan Koneksi.";
+  }
+}
+
+function openDbModal() {
+  renderDbMeta();
+  document.getElementById("db-backdrop").classList.add("open");
+}
+
+function closeDbModal() {
+  document.getElementById("db-backdrop").classList.remove("open");
+}
+
+async function saveDbConnection() {
+  const btn = document.getElementById("db-save");
+  if (!isGasHost()) {
+    const rawUrl = document.getElementById("api-url-input").value.trim();
+    if (rawUrl && !/^https:\/\/script\.google\.com\//i.test(rawUrl)) {
+      toast("URL harus berupa URL Web App Google Apps Script (https://script.google.com/.../exec).");
+      return;
+    }
+    if (rawUrl) localStorage.setItem(API_URL_KEY, rawUrl);
+    else localStorage.removeItem(API_URL_KEY);
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Menguji koneksi...";
+  const ok = await syncFromServer(true);
+  btn.disabled = false;
+  renderDbMeta();
+  if (ok) closeDbModal();
+}
+
+function disconnectDb() {
+  localStorage.removeItem(API_URL_KEY);
+  serverMeta = null;
+  state = loadLocalState();
+  connState = { status: "local", message: "" };
+  updateConnectionUi();
+  renderActivePage();
+  renderDbMeta();
+  toast("Beralih ke Mode Lokal.");
+}
+
+// ===== Export / Backup =====
+
+function csvCell(v) {
+  return `"${String(v ?? "").replace(/"/g, '""')}"`;
+}
+
+function exportCSV() {
+  const headers = ["No.", "Cabang", "Nopol", "Issue / Kerusakan", "Action Plan", "Tanggal Laporan", "SLA (Hari Kerja)", "Target Penyelesaian", "Actual Penyelesaian", "Statusnya", "Ketepatan Penyelesaian", "Bukti Foto", "Foto Perbaikan 1", "Foto Perbaikan 2"];
+  const rows = state.items.filter(x => x.issue).map((x, i) => [
+    i + 1, x.branch, x.plate, x.issue, x.actionPlan, x.reportDate, x.sla, targetDate(x), x.actualDate, x.status, timeliness(x),
+    cleanPhotoValue(x.evidencePhoto), cleanPhotoValue(x.repairPhoto1), cleanPhotoValue(x.repairPhoto2)
+  ]);
+  const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(";")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Monitoring_Perbaikan_Motor_Box_${todayISO()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("File CSV berhasil diunduh.");
+}
+
+function backupJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Backup_MotorBox_${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function restoreJSON(file) {
+  if (isRemoteConfigured()) {
+    toast("Pemulihan JSON hanya berlaku untuk Mode Lokal. Untuk Google Sheets, edit langsung dari aplikasi atau sheet.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!Array.isArray(parsed.items) || !Array.isArray(parsed.holidays)) throw new Error("Format cadangan tidak sesuai.");
+      if (!confirm("Pulihkan data dari file cadangan? Data lokal pada browser saat ini akan diganti.")) return;
+      state = parsed;
+      persistLocal();
+      renderActivePage();
+      toast("Data cadangan berhasil dipulihkan.");
+    } catch (e) {
+      toast(e.message || "File cadangan tidak valid.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ===== Event Bindings =====
+
+document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => goPage(b.dataset.page)));
+["top-add", "dash-add", "list-add"].forEach(id => document.getElementById(id).addEventListener("click", () => openEditor()));
+document.getElementById("go-monitoring").addEventListener("click", () => goPage("monitoring"));
+document.getElementById("sync-btn").addEventListener("click", () => syncFromServer(true));
+document.getElementById("export-btn").addEventListener("click", exportCSV);
+document.getElementById("modal-close").addEventListener("click", closeEditor);
+document.getElementById("modal-cancel").addEventListener("click", closeEditor);
+document.getElementById("issue-form").addEventListener("submit", saveIssue);
+document.getElementById("detail-close").addEventListener("click", closeDetail);
+document.getElementById("detail-close-2").addEventListener("click", closeDetail);
+document.getElementById("detail-edit").addEventListener("click", () => {
+  const id = detailId;
+  closeDetail();
+  openEditor(id);
+});
+document.getElementById("holiday-form").addEventListener("submit", addHoliday);
+["search-input", "filter-status", "filter-sla", "filter-branch"].forEach(id =>
+  document.getElementById(id).addEventListener(id === "search-input" ? "input" : "change", renderMonitoring)
+);
+document.getElementById("clear-filter").addEventListener("click", () => {
+  document.getElementById("search-input").value = "";
+  document.getElementById("filter-status").value = "";
+  document.getElementById("filter-sla").value = "";
+  document.getElementById("filter-branch").value = "";
+  renderMonitoring();
+});
+document.getElementById("restore-file").addEventListener("change", e => {
+  if (e.target.files[0]) restoreJSON(e.target.files[0]);
+  e.target.value = "";
+});
+document.getElementById("backup-json").addEventListener("click", backupJSON);
+document.getElementById("restore-json").addEventListener("click", () => document.getElementById("restore-file").click());
+
+["conn-pill", "sidebar-db-btn", "banner-connect-btn", "guide-db-btn"].forEach(id =>
+  document.getElementById(id).addEventListener("click", openDbModal)
+);
+document.getElementById("db-close").addEventListener("click", closeDbModal);
+document.getElementById("db-cancel").addEventListener("click", closeDbModal);
+document.getElementById("db-save").addEventListener("click", saveDbConnection);
+document.getElementById("db-disconnect").addEventListener("click", disconnectDb);
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    closeEditor();
+    closeDetail();
+    closeDbModal();
+  }
+});
+window.addEventListener("resize", () => {
+  if (currentPage === "monitoring") renderMonitoring();
+});
+
+// Init
+updateConnectionUi();
+renderDashboard();
+if (isRemoteConfigured()) {
+  syncFromServer(false);
+}
+</script>
+</body>
+</html>
