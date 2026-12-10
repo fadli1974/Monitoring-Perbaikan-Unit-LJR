@@ -168,6 +168,12 @@ tbody tr:hover{background:#fbfdfd}
 .detail-photo-fallback{width:136px;height:104px;border-radius:10px;border:1px dashed #cbdadd;display:grid;place-items:center;text-align:center;padding:8px;font-size:11px;color:var(--teal);background:#f5faf9;text-decoration:none;font-weight:700}
 .meta-box{margin-top:14px;border:1px solid var(--line);background:#f8fbfb;border-radius:12px;padding:12px;font-size:11px;color:#4a6067;display:grid;gap:5px}
 .meta-box code{background:#e8f1f2;padding:1px 5px;border-radius:5px;font-size:11px;color:var(--navy)}
+.recent-list{display:grid;gap:10px}
+.recent-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
+.recent-info{min-width:0;flex:1}
+.recent-info strong{color:var(--navy);font-size:13px;display:block}
+.recent-info span{color:var(--muted);font-size:11px;display:block;margin-top:2px;overflow-wrap:anywhere}
+.recent-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .toast{position:fixed;right:22px;bottom:22px;z-index:60;background:var(--navy);color:white;padding:12px 16px;border-radius:11px;box-shadow:var(--shadow);font-size:12px;display:none;max-width:380px}
 .toast.show{display:block;animation:fade .2s ease}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -175,8 +181,8 @@ tbody tr:hover{background:#fbfdfd}
 @media(max-width:1050px){.app{grid-template-columns:210px minmax(0,1fr)}.content{padding:24px 22px}.topbar{padding:0 22px}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){
  .app{display:block;padding-bottom:68px}.sidebar{position:fixed;z-index:20;top:auto;bottom:0;left:0;right:0;height:64px;padding:6px 8px;background:var(--navy);display:block}
- .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
- .nav button{height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:10px;border-radius:9px;text-align:center}
+ .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+ .nav button{height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:9px;border-radius:9px;text-align:center;line-height:1.15}
  .nav-ico{font-size:16px;width:auto}.nav button.active{box-shadow:inset 0 2px #54d3bd}
  .topbar{height:68px;padding:0 14px}.crumb{font-size:10px}.page-title{font-size:15px}.top-actions .btn{padding:8px 9px;font-size:11px}.desktop-label{display:none}
  .content{padding:18px 14px 28px}.welcome{align-items:flex-start;flex-direction:column;margin-bottom:16px}.welcome h1{font-size:22px}.welcome p{font-size:12px}
@@ -201,6 +207,7 @@ tbody tr:hover{background:#fbfdfd}
       <div class="nav-label">MENU UTAMA</div>
       <nav class="nav">
         <button class="active" data-page="dashboard"><span class="nav-ico">▦</span>Dashboard</button>
+        <button data-page="issue"><span class="nav-ico">＋</span>Issue Perbaikan</button>
         <button data-page="monitoring"><span class="nav-ico">☷</span>Monitoring</button>
         <button data-page="holidays"><span class="nav-ico">▣</span>Hari Libur</button>
         <button data-page="guide"><span class="nav-ico">ⓘ</span>Panduan</button>
@@ -258,6 +265,32 @@ tbody tr:hover{background:#fbfdfd}
         <div class="panel">
           <div class="panel-head"><div><div class="panel-title">Issue per Cabang</div><div class="panel-sub">Cabang dengan jumlah laporan terbanyak</div></div><button class="btn btn-sm" id="go-monitoring">Lihat semua →</button></div>
           <div class="panel-body"><div class="branch-list" id="branch-summary"></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="page-issue">
+        <div class="welcome">
+          <div><h1>Input Issue Perbaikan</h1><p>Catat laporan kerusakan unit motor box beserta dokumentasi foto dan rencana tindakan langsung ke Google Sheets &amp; Google Drive.</p></div>
+          <button type="button" class="btn" id="issue-go-monitoring">☷ Lihat Data Monitoring</button>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <div class="panel-head">
+            <div><div class="panel-title">Form Laporan Kerusakan Unit</div><div class="panel-sub">Kolom bertanda * wajib diisi. Target penyelesaian dihitung otomatis berdasarkan hari kerja &amp; hari libur.</div></div>
+          </div>
+          <form id="page-issue-form">
+            <div class="panel-body"><div class="form-grid" id="page-form-fields"></div></div>
+            <div class="modal-foot">
+              <button type="button" class="btn" id="page-form-reset">Reset Form</button>
+              <button type="submit" class="btn btn-primary" id="page-save-issue">＋ Simpan Issue Perbaikan</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title">Laporan Terbaru</div><div class="panel-sub">5 issue perbaikan terakhir yang tersimpan</div></div>
+            <button type="button" class="btn btn-sm" id="issue-go-monitoring-2">Semua data →</button>
+          </div>
+          <div class="panel-body"><div class="recent-list" id="recent-issues-list"></div></div>
         </div>
       </section>
 
@@ -373,6 +406,8 @@ tbody tr:hover{background:#fbfdfd}
   </div>
 </div>
 
+<datalist id="branch-options"></datalist>
+<datalist id="plate-options"></datalist>
 <input type="file" id="restore-file" accept=".json,application/json" hidden>
 <div class="toast" id="toast"></div>
 
@@ -500,7 +535,9 @@ function callServer(action, arg) {
 }
 
 function renderActivePage() {
+  refreshFieldDatalists();
   renderDashboard();
+  if (currentPage === "issue") renderRecentIssues();
   if (currentPage === "monitoring") renderMonitoring();
   if (currentPage === "holidays") renderHolidays();
 }
@@ -688,6 +725,7 @@ function goPage(page) {
   document.querySelectorAll(".nav button").forEach(el => el.classList.toggle("active", el.dataset.page === page));
   const titles = {
     dashboard: "Dashboard Monitoring",
+    issue: "Issue Perbaikan",
     monitoring: "Data Monitoring",
     holidays: "Pengaturan Hari Libur",
     guide: "Panduan Penggunaan"
@@ -695,6 +733,7 @@ function goPage(page) {
   document.getElementById("top-title").textContent = titles[page];
   document.getElementById("crumb-current").textContent = titles[page];
   if (page === "dashboard") renderDashboard();
+  if (page === "issue") renderIssuePage(false);
   if (page === "monitoring") renderMonitoring();
   if (page === "holidays") renderHolidays();
 }
@@ -832,13 +871,22 @@ function renderHolidays() {
     : `<div class="empty">Belum ada hari libur yang dicatat.</div>`;
 }
 
-// ===== Issue Editor & Detail Modals =====
+// ===== Issue Editor, Dedicated Form Page & Detail Modals =====
 
-function openEditor(id = null) {
-  editingId = id;
-  const item = id ? state.items.find(x => x.id === id) : null;
-  document.getElementById("modal-title").textContent = item ? "Edit Issue" : "Tambah Issue Baru";
-  const fields = document.getElementById("form-fields");
+let pageFormInitialized = false;
+
+function refreshFieldDatalists() {
+  const branches = [...new Set(state.items.map(x => x.branch).filter(Boolean))].sort();
+  const plates = [...new Set(state.items.map(x => x.plate).filter(Boolean))].sort();
+  const brList = document.getElementById("branch-options");
+  const plList = document.getElementById("plate-options");
+  if (brList) brList.innerHTML = branches.map(b => `<option value="${escapeHTML(b)}">`).join("");
+  if (plList) plList.innerHTML = plates.map(p => `<option value="${escapeHTML(p)}">`).join("");
+}
+
+function renderIssueFields(containerId, prefix, item = null) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
   const val = key => escapeHTML(item?.[key] ?? "");
 
   const photoField = (key, label) => {
@@ -849,14 +897,14 @@ function openEditor(id = null) {
     return `<div class="form-field">
       <label>${label}</label>
       <div class="photo-box">
-        <input type="file" id="${key}-file" accept="image/*">
-        <input type="url" class="photo-url-input" id="${key}-url" placeholder="Atau tempel link Google Drive / URL foto" value="${rawVal.startsWith("data:image/") ? "" : escapeHTML(rawVal)}">
-        <div class="photo-preview" id="${key}-preview">
+        <input type="file" id="${prefix}-${key}-file" accept="image/*">
+        <input type="url" class="photo-url-input" id="${prefix}-${key}-url" placeholder="Atau tempel link Google Drive / URL foto" value="${rawVal.startsWith("data:image/") ? "" : escapeHTML(rawVal)}">
+        <div class="photo-preview" id="${prefix}-${key}-preview">
           ${previewUrl
             ? `<img src="${escapeHTML(previewUrl)}" alt="${escapeHTML(label)}" onerror="this.style.display='none'"><span>${isLink ? `<a href="${escapeHTML(linkUrl)}" target="_blank" rel="noopener noreferrer">Foto tersimpan di Drive ↗</a>` : "Foto tersimpan"}</span>`
             : `<span>Belum ada foto</span>`}
         </div>
-        <label class="form-help"><input type="checkbox" id="${key}-remove" style="width:auto" ${rawVal ? "" : "disabled"}> Hapus foto tersimpan</label>
+        <label class="form-help"><input type="checkbox" id="${prefix}-${key}-remove" style="width:auto" ${rawVal ? "" : "disabled"}> Hapus foto tersimpan</label>
       </div>
     </div>`;
   };
@@ -864,44 +912,89 @@ function openEditor(id = null) {
   const statuses = allStatuses();
   const currentStatus = item?.status || "Belum Diproses";
 
-  fields.innerHTML = `
-    <div class="form-field"><label for="f-branch">Cabang *</label><input id="f-branch" required value="${val("branch")}" placeholder="Nama cabang"></div>
-    <div class="form-field"><label for="f-plate">Nomor Polisi *</label><input id="f-plate" required value="${val("plate")}" placeholder="Contoh: B 1234 XYZ"></div>
-    <div class="form-field full"><label for="f-issue">Issue / Kerusakan *</label><textarea id="f-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
+  container.innerHTML = `
+    <div class="form-field"><label for="${prefix}-branch">Cabang *</label><input id="${prefix}-branch" list="branch-options" required value="${val("branch")}" placeholder="Nama cabang"></div>
+    <div class="form-field"><label for="${prefix}-plate">Nomor Polisi *</label><input id="${prefix}-plate" list="plate-options" required value="${val("plate")}" placeholder="Contoh: B 1234 XYZ"></div>
+    <div class="form-field full"><label for="${prefix}-issue">Issue / Kerusakan *</label><textarea id="${prefix}-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
     ${photoField("evidencePhoto", "Bukti Foto Kerusakan")}
-    <div class="form-field"><label for="f-actionPlan">Action Plan</label><textarea id="f-actionPlan" placeholder="Rencana tindakan perbaikan">${val("actionPlan")}</textarea></div>
-    <div class="form-field"><label for="f-reportDate">Tanggal Laporan *</label><input id="f-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"></div>
-    <div class="form-field"><label for="f-sla">SLA (Hari Kerja) *</label><input id="f-sla" type="number" min="0" step="1" required value="${val("sla")}" placeholder="Contoh: 7"></div>
-    <div class="form-field"><label for="f-targetPreview">Target Penyelesaian</label><input id="f-targetPreview" readonly value="${item ? formatDate(targetDate(item)) : "Otomatis setelah tanggal & SLA diisi"}"><div class="form-help">Dihitung otomatis, tidak perlu diinput.</div></div>
-    <div class="form-field"><label for="f-actualDate">Selesai (Tanggal Aktual)</label><input id="f-actualDate" type="date" value="${val("actualDate")}"></div>
-    <div class="form-field"><label for="f-status">Status *</label><select id="f-status" required>${statuses.map(s => `<option value="${escapeHTML(s)}" ${currentStatus === s ? "selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select></div>
+    <div class="form-field"><label for="${prefix}-actionPlan">Action Plan</label><textarea id="${prefix}-actionPlan" placeholder="Rencana tindakan perbaikan">${val("actionPlan")}</textarea></div>
+    <div class="form-field"><label for="${prefix}-reportDate">Tanggal Laporan *</label><input id="${prefix}-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"></div>
+    <div class="form-field"><label for="${prefix}-sla">SLA (Hari Kerja) *</label><input id="${prefix}-sla" type="number" min="0" step="1" required value="${val("sla")}" placeholder="Contoh: 7"></div>
+    <div class="form-field"><label for="${prefix}-targetPreview">Target Penyelesaian</label><input id="${prefix}-targetPreview" readonly value="${item ? formatDate(targetDate(item)) : "Otomatis setelah tanggal & SLA diisi"}"><div class="form-help">Dihitung otomatis, tidak perlu diinput.</div></div>
+    <div class="form-field"><label for="${prefix}-actualDate">Selesai (Tanggal Aktual)</label><input id="${prefix}-actualDate" type="date" value="${val("actualDate")}"></div>
+    <div class="form-field"><label for="${prefix}-status">Status *</label><select id="${prefix}-status" required>${statuses.map(s => `<option value="${escapeHTML(s)}" ${currentStatus === s ? "selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select></div>
     ${photoField("repairPhoto1", "Foto Perbaikan 1")}
     ${photoField("repairPhoto2", "Foto Perbaikan 2")}
   `;
 
-  ["reportDate", "sla"].forEach(k => document.getElementById("f-" + k).addEventListener("input", updateTargetPreview));
-  updateTargetPreview();
+  ["reportDate", "sla"].forEach(k => document.getElementById(`${prefix}-${k}`).addEventListener("input", () => updateTargetPreview(prefix)));
+  updateTargetPreview(prefix);
 
   ["evidencePhoto", "repairPhoto1", "repairPhoto2"].forEach(key => {
-    document.getElementById(key + "-file").addEventListener("change", e => {
+    document.getElementById(`${prefix}-${key}-file`).addEventListener("change", e => {
       const f = e.target.files[0];
       if (!f) return;
-      const preview = document.getElementById(key + "-preview");
+      const preview = document.getElementById(`${prefix}-${key}-preview`);
       const url = URL.createObjectURL(f);
       preview.innerHTML = `<img src="${url}" alt="Pratinjau"><span>Siap diunggah: ${escapeHTML(f.name)}</span>`;
-      const rm = document.getElementById(key + "-remove");
+      const rm = document.getElementById(`${prefix}-${key}-remove`);
       if (rm) rm.checked = false;
     });
   });
-
-  document.getElementById("modal-backdrop").classList.add("open");
 }
 
-function updateTargetPreview() {
-  const date = document.getElementById("f-reportDate").value;
-  const sla = document.getElementById("f-sla").value;
-  const target = addWorkingDays(date, sla);
-  document.getElementById("f-targetPreview").value = target ? formatDate(target) : "Otomatis setelah tanggal & SLA diisi";
+function updateTargetPreview(prefix = "m") {
+  const dateEl = document.getElementById(`${prefix}-reportDate`);
+  const slaEl = document.getElementById(`${prefix}-sla`);
+  const previewEl = document.getElementById(`${prefix}-targetPreview`);
+  if (!dateEl || !slaEl || !previewEl) return;
+  const target = addWorkingDays(dateEl.value, slaEl.value);
+  previewEl.value = target ? formatDate(target) : "Otomatis setelah tanggal & SLA diisi";
+}
+
+function renderRecentIssues() {
+  const listEl = document.getElementById("recent-issues-list");
+  if (!listEl) return;
+  const latest = state.items
+    .filter(x => x.issue)
+    .slice()
+    .sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || "") || (b.rowNumber || 0) - (a.rowNumber || 0))
+    .slice(0, 5);
+  listEl.innerHTML = latest.length
+    ? latest.map(x => {
+      const sla = timeliness(x);
+      return `<div class="recent-row">
+        <div class="recent-info">
+          <strong>${escapeHTML(x.branch || "—")} · ${escapeHTML(x.plate || "—")}</strong>
+          <span>${escapeHTML(x.issue)} · Lapor: ${formatDate(x.reportDate)} · Target: ${formatDate(targetDate(x))}</span>
+        </div>
+        <div class="recent-actions">
+          ${badge(x.status, statusClass(x.status))}
+          ${badge(sla, slaClass(sla))}
+          <button type="button" class="btn btn-sm" onclick="showDetail('${escapeHTML(x.id)}')">Detail</button>
+          <button type="button" class="btn btn-sm" onclick="openEditor('${escapeHTML(x.id)}')">Edit</button>
+        </div>
+      </div>`;
+    }).join("")
+    : `<div class="empty">Belum ada laporan issue tersimpan.</div>`;
+}
+
+function renderIssuePage(forceReset = false) {
+  refreshFieldDatalists();
+  if (!pageFormInitialized || forceReset) {
+    renderIssueFields("page-form-fields", "p", null);
+    pageFormInitialized = true;
+  }
+  renderRecentIssues();
+}
+
+function openEditor(id = null) {
+  editingId = id;
+  refreshFieldDatalists();
+  const item = id ? state.items.find(x => x.id === id) : null;
+  document.getElementById("modal-title").textContent = item ? "Edit Issue" : "Tambah Issue Baru";
+  renderIssueFields("form-fields", "m", item);
+  document.getElementById("modal-backdrop").classList.add("open");
 }
 
 function closeEditor() {
@@ -947,49 +1040,46 @@ async function prepareDriveUploadFile(file) {
   };
 }
 
-async function saveIssue(e) {
-  e.preventDefault();
+async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defaultBtnText, onSuccess }) {
   if (isSaving) return;
-
-  const existing = editingId ? state.items.find(x => x.id === editingId) : null;
-  const get = id => document.getElementById(id).value.trim();
-  const saveBtn = document.getElementById("save-issue");
-  const cancelBtn = document.getElementById("modal-cancel");
+  const get = field => document.getElementById(`${prefix}-${field}`).value.trim();
 
   const payload = {
     isEdit: Boolean(existing),
     id: existing ? existing.id : "",
     rowNumber: existing ? existing.rowNumber : null,
     prevSignature: existing ? { plate: existing.plate, issue: existing.issue, reportDate: existing.reportDate } : null,
-    branch: get("f-branch"),
-    plate: get("f-plate"),
-    issue: get("f-issue"),
-    actionPlan: get("f-actionPlan"),
-    reportDate: get("f-reportDate"),
-    sla: Number(get("f-sla")),
-    actualDate: get("f-actualDate"),
-    status: get("f-status")
+    branch: get("branch"),
+    plate: get("plate"),
+    issue: get("issue"),
+    actionPlan: get("actionPlan"),
+    reportDate: get("reportDate"),
+    sla: Number(get("sla")),
+    actualDate: get("actualDate"),
+    status: get("status")
   };
 
   isSaving = true;
-  saveBtn.disabled = true;
-  cancelBtn.disabled = true;
+  if (submitBtn) submitBtn.disabled = true;
+  if (secondaryBtn) secondaryBtn.disabled = true;
 
   try {
     let hasNewFile = false;
     for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
-      const file = document.getElementById(key + "-file").files[0];
+      const file = document.getElementById(`${prefix}-${key}-file`).files[0];
       if (file) hasNewFile = true;
     }
-    saveBtn.textContent = (isRemoteConfigured() && hasNewFile)
-      ? "Mengunggah foto ke Drive & menyimpan..."
-      : (isRemoteConfigured() ? "Menyimpan ke Spreadsheet..." : "Menyimpan...");
+    if (submitBtn) {
+      submitBtn.textContent = (isRemoteConfigured() && hasNewFile)
+        ? "Mengunggah foto ke Drive & menyimpan..."
+        : (isRemoteConfigured() ? "Menyimpan ke Spreadsheet..." : "Menyimpan...");
+    }
 
     if (isRemoteConfigured()) {
       for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
-        const file = document.getElementById(key + "-file").files[0];
-        const urlVal = document.getElementById(key + "-url").value.trim();
-        const remove = document.getElementById(key + "-remove").checked;
+        const file = document.getElementById(`${prefix}-${key}-file`).files[0];
+        const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
+        const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
         if (file) {
           payload[key + "File"] = await prepareDriveUploadFile(file);
         } else if (remove) {
@@ -1027,15 +1117,15 @@ async function saveIssue(e) {
         repairPhoto2: existing?.repairPhoto2 || ""
       };
       for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
-        const file = document.getElementById(key + "-file").files[0];
-        const urlVal = document.getElementById(key + "-url").value.trim();
-        const remove = document.getElementById(key + "-remove").checked;
+        const file = document.getElementById(`${prefix}-${key}-file`).files[0];
+        const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
+        const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
         if (file) localItem[key] = await compressImageDataUrl(file);
         else if (remove) localItem[key] = "";
         else if (urlVal) localItem[key] = urlVal;
       }
       if (existing) {
-        state.items = state.items.map(x => x.id === editingId ? localItem : x);
+        state.items = state.items.map(x => x.id === existing.id ? localItem : x);
         toast("Data issue berhasil diperbarui (Mode Lokal).");
       } else {
         state.items.push(localItem);
@@ -1045,16 +1135,43 @@ async function saveIssue(e) {
     }
 
     isSaving = false;
-    closeEditor();
+    if (onSuccess) onSuccess();
     renderActivePage();
   } catch (err) {
     toast(err.message || "Gagal menyimpan data.");
   } finally {
     isSaving = false;
-    saveBtn.disabled = false;
-    cancelBtn.disabled = false;
-    saveBtn.textContent = "Simpan Data";
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = defaultBtnText;
+    }
+    if (secondaryBtn) secondaryBtn.disabled = false;
   }
+}
+
+async function saveIssue(e) {
+  e.preventDefault();
+  const existing = editingId ? state.items.find(x => x.id === editingId) : null;
+  await submitIssueForm({
+    prefix: "m",
+    existing: existing,
+    submitBtn: document.getElementById("save-issue"),
+    secondaryBtn: document.getElementById("modal-cancel"),
+    defaultBtnText: "Simpan Data",
+    onSuccess: closeEditor
+  });
+}
+
+async function savePageIssue(e) {
+  e.preventDefault();
+  await submitIssueForm({
+    prefix: "p",
+    existing: null,
+    submitBtn: document.getElementById("page-save-issue"),
+    secondaryBtn: document.getElementById("page-form-reset"),
+    defaultBtnText: "＋ Simpan Issue Perbaikan",
+    onSuccess: () => renderIssuePage(true)
+  });
 }
 
 async function deleteIssue(id) {
@@ -1332,6 +1449,10 @@ function restoreJSON(file) {
 document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => goPage(b.dataset.page)));
 ["top-add", "dash-add", "list-add"].forEach(id => document.getElementById(id).addEventListener("click", () => openEditor()));
 document.getElementById("go-monitoring").addEventListener("click", () => goPage("monitoring"));
+document.getElementById("issue-go-monitoring").addEventListener("click", () => goPage("monitoring"));
+document.getElementById("issue-go-monitoring-2").addEventListener("click", () => goPage("monitoring"));
+document.getElementById("page-issue-form").addEventListener("submit", savePageIssue);
+document.getElementById("page-form-reset").addEventListener("click", () => renderIssuePage(true));
 document.getElementById("sync-btn").addEventListener("click", () => syncFromServer(true));
 document.getElementById("export-btn").addEventListener("click", exportCSV);
 document.getElementById("modal-close").addEventListener("click", closeEditor);
@@ -1383,6 +1504,7 @@ window.addEventListener("resize", () => {
 
 // Init
 updateConnectionUi();
+refreshFieldDatalists();
 renderDashboard();
 if (isRemoteConfigured()) {
   syncFromServer(false);
