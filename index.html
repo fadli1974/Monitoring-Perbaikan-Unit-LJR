@@ -97,7 +97,7 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .field:focus,input:focus,select:focus,textarea:focus{border-color:#53b6ad;box-shadow:0 0 0 3px #0f8b8218}
 select{min-width:145px}
 .table-wrap{overflow:auto}
-table{border-collapse:collapse;width:100%;min-width:1080px}
+table{border-collapse:collapse;width:100%;min-width:1240px}
 th{background:#f8fafb;color:#71838a;font-size:10px;letter-spacing:.65px;text-transform:uppercase;text-align:left;padding:12px 14px;white-space:nowrap}
 td{padding:13px 14px;border-top:1px solid #edf1f2;vertical-align:middle;font-size:12px}
 tbody tr:hover{background:#fbfdfd}
@@ -332,7 +332,7 @@ tbody tr:hover{background:#fbfdfd}
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No.</th><th>Cabang / Nopol</th><th>Issue / Kerusakan</th><th>Tanggal Laporan</th><th>Target</th><th>Actual</th><th>Status</th><th>Ketepatan</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>No.</th><th>Cabang / Nopol</th><th>Issue / Kerusakan</th><th>Tanggal Laporan</th><th>Target</th><th>Actual</th><th>Status</th><th>Ketepatan</th><th>KM</th><th>Biaya Servise</th><th>Aksi</th></tr></thead>
               <tbody id="table-body"></tbody>
             </table>
           </div>
@@ -930,6 +930,20 @@ function photoCount(item) {
   return [item.evidencePhoto, item.repairPhoto1, item.repairPhoto2].map(cleanPhotoValue).filter(Boolean).length;
 }
 
+function formatKm(val) {
+  if (val === "" || val === null || val === undefined) return "—";
+  const n = Number(val);
+  if (!isNaN(n)) return `${new Intl.NumberFormat("id-ID").format(n)} km`;
+  return String(val);
+}
+
+function formatRupiah(val) {
+  if (val === "" || val === null || val === undefined) return "—";
+  const n = Number(val);
+  if (!isNaN(n)) return `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
+  return String(val);
+}
+
 // ===== Navigation & Rendering =====
 
 function goPage(page) {
@@ -1047,6 +1061,8 @@ function renderMonitoring() {
       </td>
       <td>${formatDate(x.reportDate)}</td><td>${formatDate(target)}</td><td>${formatDate(x.actualDate)}</td>
       <td>${badge(x.status, statusClass(x.status))}</td><td>${badge(sla, slaClass(sla))}</td>
+      <td style="white-space:nowrap">${escapeHTML(formatKm(x.km))}</td>
+      <td style="white-space:nowrap">${escapeHTML(formatRupiah(x.serviceCost))}</td>
       <td><div class="row-actions">
         <button class="icon-btn" title="Detail" onclick="showDetail('${escapeHTML(x.id)}')">↗</button>
         ${canManage ? `<button class="icon-btn" title="Edit (Atasan)" onclick="openEditor('${escapeHTML(x.id)}')">✎</button><button class="icon-btn" title="Hapus (Atasan)" onclick="deleteIssue('${escapeHTML(x.id)}')">×</button>` : ""}
@@ -1063,6 +1079,8 @@ function renderMonitoring() {
         <div>Target penyelesaian<b>${formatDate(targetDate(x))}</b></div>
         <div>Actual<b>${formatDate(x.actualDate)}</b></div>
         <div>Ketepatan<b>${badge(sla, slaClass(sla))}</b></div>
+        <div>KM<b>${escapeHTML(formatKm(x.km))}</b></div>
+        <div>Biaya Servise<b>${escapeHTML(formatRupiah(x.serviceCost))}</b></div>
       </div>
       ${pCount ? `<div style="margin-top:8px"><span class="photo-chip">📷 ${pCount} dokumentasi foto</span></div>` : ""}
       <div class="mobile-actions">
@@ -1246,6 +1264,8 @@ function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
     <div class="form-field"><label for="${prefix}-targetPreview">Target Penyelesaian</label><input id="${prefix}-targetPreview" readonly value="${item ? formatDate(targetDate(item)) : "Otomatis setelah tanggal & SLA diisi"}"><div class="form-help">Dihitung otomatis, tidak perlu diinput.</div></div>
     <div class="form-field"><label for="${prefix}-actualDate">Selesai (Tanggal Aktual)</label><input id="${prefix}-actualDate" type="date" value="${val("actualDate")}"></div>
     <div class="form-field"><label for="${prefix}-status">Status *</label><select id="${prefix}-status" required>${statuses.map(s => `<option value="${escapeHTML(s)}" ${currentStatus === s ? "selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select></div>
+    <div class="form-field"><label for="${prefix}-km">KM</label><input id="${prefix}-km" type="number" min="0" step="1" value="${val("km")}" placeholder="Contoh: 15000"></div>
+    <div class="form-field"><label for="${prefix}-serviceCost">Biaya Servise (Rp)</label><input id="${prefix}-serviceCost" type="number" min="0" step="1" value="${val("serviceCost")}" placeholder="Contoh: 250000"></div>
     ${photoField("repairPhoto1", "Foto Perbaikan 1")}
     ${photoField("repairPhoto2", "Foto Perbaikan 2")}
   `;
@@ -1440,6 +1460,8 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     return el ? el.value.trim() : "";
   };
   const rawSla = get("sla");
+  const rawKm = get("km");
+  const rawServiceCost = get("serviceCost");
   const isMultiCreate = !existing && Boolean(document.getElementById(`${prefix}-issue-1`));
 
   let multiEntries = [];
@@ -1481,6 +1503,8 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     actionPlan: get("actionPlan"),
     reportDate: get("reportDate"),
     sla: rawSla === "" ? "" : Number(rawSla),
+    km: rawKm === "" ? "" : Number(rawKm),
+    serviceCost: rawServiceCost === "" ? "" : Number(rawServiceCost),
     actualDate: get("actualDate"),
     status: get("status") || "Belum Diproses"
   };
@@ -1576,6 +1600,8 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
           actionPlan: payload.actionPlan,
           reportDate: payload.reportDate,
           sla: payload.sla,
+          km: payload.km,
+          serviceCost: payload.serviceCost,
           actualDate: payload.actualDate,
           status: payload.status,
           ...sharedPhotos
@@ -1736,6 +1762,8 @@ function showDetail(id) {
     ${item("SLA", x.sla !== "" && x.sla !== null && x.sla !== undefined ? `${x.sla} hari kerja` : "—")}
     ${item("Target Penyelesaian", formatDate(targetDate(x)))}
     ${item("Actual Penyelesaian", formatDate(x.actualDate))}
+    ${item("KM", formatKm(x.km))}
+    ${item("Biaya Servise", formatRupiah(x.serviceCost))}
     <div class="detail-item full">
       <div class="detail-label">Dokumentasi Foto</div>
       ${photos.length
@@ -1891,9 +1919,11 @@ function csvCell(v) {
 }
 
 function exportCSV() {
-  const headers = ["No.", "Cabang", "Nopol", "Jenis Unit", "Jenis Kendaraan", "Issue / Kerusakan", "Action Plan", "Tanggal Laporan", "SLA (Hari Kerja)", "Target Penyelesaian", "Actual Penyelesaian", "Statusnya", "Ketepatan Penyelesaian", "Bukti Foto", "Foto Perbaikan 1", "Foto Perbaikan 2"];
+  const headers = ["No.", "Cabang", "Nopol", "Jenis Unit", "Jenis Kendaraan", "Issue / Kerusakan", "Action Plan", "Tanggal Laporan", "SLA (Hari Kerja)", "Target Penyelesaian", "Actual Penyelesaian", "Statusnya", "Ketepatan Penyelesaian", "KM", "Biaya Servise", "Bukti Foto", "Foto Perbaikan 1", "Foto Perbaikan 2"];
   const rows = state.items.filter(x => x.issue).map((x, i) => [
     i + 1, x.branch, x.plate, x.unitType || "", x.vehicleType || "", x.issue, x.actionPlan, x.reportDate, x.sla, targetDate(x), x.actualDate, x.status, timeliness(x),
+    x.km !== "" && x.km !== null && x.km !== undefined ? x.km : "",
+    x.serviceCost !== "" && x.serviceCost !== null && x.serviceCost !== undefined ? x.serviceCost : "",
     cleanPhotoValue(x.evidencePhoto), cleanPhotoValue(x.repairPhoto1), cleanPhotoValue(x.repairPhoto2)
   ]);
   const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(";")).join("\r\n");
