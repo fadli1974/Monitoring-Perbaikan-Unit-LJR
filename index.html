@@ -183,6 +183,9 @@ tbody tr:hover{background:#fbfdfd}
 .issue-row-fields textarea{min-height:82px;padding:9px 11px}
 .issue-row-fields .photo-box{padding:9px;gap:5px}
 .issue-row-sublabel{font-size:10px;font-weight:800;color:#536970;margin-bottom:4px;display:block}
+.btn-atasan-on{background:var(--green-bg);border-color:#bfe8d3;color:var(--green)}
+.form-error{display:none;background:var(--red-bg);border:1px solid #f4c7c7;color:var(--red);padding:10px 12px;border-radius:10px;font-size:12px;margin-top:10px}
+.form-error.show{display:block}
 @media(max-width:760px){.issue-row-fields{grid-template-columns:1fr}.issue-row-item{padding:10px;gap:8px}}
 .toast{position:fixed;right:22px;bottom:22px;z-index:60;background:var(--navy);color:white;padding:12px 16px;border-radius:11px;box-shadow:var(--shadow);font-size:12px;display:none;max-width:380px}
 .toast.show{display:block;animation:fade .2s ease}
@@ -224,6 +227,10 @@ tbody tr:hover{background:#fbfdfd}
       </nav>
     </div>
     <div class="sidebar-foot">
+      <button type="button" class="sidebar-conn-btn" id="sidebar-auth-btn">
+        <span>🔐 Akses Atasan</span>
+        <span id="sidebar-auth-tag">Umum</span>
+      </button>
       <button type="button" class="sidebar-conn-btn" id="sidebar-db-btn">
         <span>⚙ Koneksi Database</span>
         <span id="sidebar-conn-tag">Lokal</span>
@@ -244,6 +251,7 @@ tbody tr:hover{background:#fbfdfd}
         <div class="page-title" id="top-title">Dashboard Monitoring</div>
       </div>
       <div class="top-actions">
+        <button class="btn btn-ghost" id="auth-btn" title="Login Atasan untuk aksi Edit &amp; Hapus">🔐 <span class="desktop-label">Login Atasan</span></button>
         <button class="btn btn-ghost" id="sync-btn" title="Muat ulang data dari Google Sheets">↻ <span class="desktop-label">Sinkronkan</span></button>
         <button class="btn btn-ghost" id="export-btn" title="Unduh data CSV">↓ <span class="desktop-label">Ekspor</span></button>
         <button class="btn btn-primary" id="top-add" hidden>＋ <span class="desktop-label">Tambah Issue</span></button>
@@ -307,7 +315,10 @@ tbody tr:hover{background:#fbfdfd}
       <section class="section" id="page-monitoring">
         <div class="welcome">
           <div><h1>Data Monitoring</h1><p>Kelola laporan kerusakan dan pembaruan penyelesaian setiap unit.</p></div>
-          <button class="btn btn-primary" id="list-add" hidden>＋ Tambah Issue</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn" id="monitoring-auth-btn">🔐 Login Atasan</button>
+            <button class="btn btn-primary" id="list-add" hidden>＋ Tambah Issue</button>
+          </div>
         </div>
         <div class="panel">
           <div class="toolbar">
@@ -416,6 +427,28 @@ tbody tr:hover{background:#fbfdfd}
   </div>
 </div>
 
+<div class="modal-backdrop" id="login-backdrop">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <div class="modal-head"><h2 id="login-title">🔐 Login Atasan</h2><button type="button" class="icon-btn" id="login-close" aria-label="Tutup">✕</button></div>
+    <form id="login-form">
+      <div class="modal-body">
+        <p style="margin:0 0 14px;color:var(--muted);font-size:12px">
+          Aksi <b>Edit</b> dan <b>Hapus</b> pada Data Monitoring hanya tersedia untuk akun dengan role <b>Atasan</b>.
+        </p>
+        <div class="form-grid">
+          <div class="form-field full"><label for="login-user">User *</label><input id="login-user" autocomplete="username" placeholder="Masukkan User Atasan" required></div>
+          <div class="form-field full"><label for="login-pass">Password *</label><input id="login-pass" type="password" autocomplete="current-password" placeholder="Masukkan Password" required></div>
+        </div>
+        <div class="form-error" id="login-error"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="login-cancel">Batal</button>
+        <button type="submit" class="btn btn-primary" id="login-submit">Masuk sebagai Atasan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <input type="file" id="restore-file" accept=".json,application/json" hidden>
 <div class="toast" id="toast"></div>
 
@@ -425,6 +458,7 @@ const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbxzZ3IVz2o1rd_N
 
 const LOCAL_STORE_KEY = "motorbox-monitor-data-v1";
 const API_URL_KEY = "motorbox-api-url-v1";
+const SESSION_AUTH_KEY = "motorbox-atasan-auth-v1";
 const BASE_STATUSES = ["Belum Diproses", "Dalam Proses", "Menunggu Bukti", "Menunggu Bengkel", "Done"];
 
 const SEED = {
@@ -452,6 +486,140 @@ let editingId = null;
 let detailId = null;
 let isSaving = false;
 let connState = { status: "local", message: "" };
+let pendingAuthAction = null;
+
+function getAtasanAuth() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.username && parsed.password) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+function isAtasanLoggedIn() {
+  if (!isRemoteConfigured()) return true;
+  const auth = getAtasanAuth();
+  return Boolean(auth && auth.username && auth.password && /^atasan$/i.test(String(auth.role || "").trim()));
+}
+
+function updateAuthUi() {
+  const auth = getAtasanAuth();
+  const logged = isAtasanLoggedIn();
+  const topBtn = document.getElementById("auth-btn");
+  const sideBtn = document.getElementById("sidebar-auth-btn");
+  const sideTag = document.getElementById("sidebar-auth-tag");
+  const monBtn = document.getElementById("monitoring-auth-btn");
+  const detailEdit = document.getElementById("detail-edit");
+
+  if (!isRemoteConfigured()) {
+    if (topBtn) {
+      topBtn.className = "btn btn-ghost";
+      topBtn.innerHTML = '🔓 <span class="desktop-label">Mode Lokal</span>';
+    }
+    if (sideTag) sideTag.textContent = "Lokal";
+    if (monBtn) monBtn.style.display = "none";
+  } else if (logged && auth) {
+    if (topBtn) {
+      topBtn.className = "btn btn-atasan-on";
+      topBtn.innerHTML = `🔐 <span class="desktop-label">${escapeHTML(auth.username)} · Keluar</span>`;
+    }
+    if (sideTag) sideTag.textContent = auth.username;
+    if (monBtn) {
+      monBtn.style.display = "";
+      monBtn.className = "btn btn-atasan-on";
+      monBtn.textContent = `🔐 Atasan: ${auth.username} (Keluar)`;
+    }
+  } else {
+    if (topBtn) {
+      topBtn.className = "btn btn-ghost";
+      topBtn.innerHTML = '🔐 <span class="desktop-label">Login Atasan</span>';
+    }
+    if (sideTag) sideTag.textContent = "Umum";
+    if (monBtn) {
+      monBtn.style.display = "";
+      monBtn.className = "btn";
+      monBtn.textContent = "🔐 Login Atasan";
+    }
+  }
+  if (sideBtn) sideBtn.title = logged && auth ? `Login sebagai ${auth.username} (${auth.role})` : "Login Atasan";
+  if (detailEdit) detailEdit.hidden = !logged;
+}
+
+function logoutAtasan(silent = false) {
+  try { sessionStorage.removeItem(SESSION_AUTH_KEY); } catch (e) {}
+  pendingAuthAction = null;
+  updateAuthUi();
+  if (currentPage === "monitoring") renderMonitoring();
+  if (!silent) toast("Keluar dari akun Atasan.");
+}
+
+function openLoginModal(onAuthed = null) {
+  if (!isRemoteConfigured()) {
+    toast("Hubungkan ke Google Sheets terlebih dahulu untuk menggunakan Login Atasan.");
+    return;
+  }
+  pendingAuthAction = typeof onAuthed === "function" ? onAuthed : null;
+  const errEl = document.getElementById("login-error");
+  errEl.textContent = "";
+  errEl.classList.remove("show");
+  document.getElementById("login-user").value = "";
+  document.getElementById("login-pass").value = "";
+  document.getElementById("login-backdrop").classList.add("open");
+  setTimeout(() => document.getElementById("login-user").focus(), 30);
+}
+
+function closeLoginModal() {
+  document.getElementById("login-backdrop").classList.remove("open");
+  pendingAuthAction = null;
+}
+
+function handleAuthButtonClick() {
+  if (!isRemoteConfigured()) {
+    openDbModal();
+    return;
+  }
+  if (isAtasanLoggedIn()) {
+    if (confirm("Keluar dari akun Atasan?")) logoutAtasan(false);
+    return;
+  }
+  openLoginModal();
+}
+
+async function submitLogin(e) {
+  e.preventDefault();
+  const username = document.getElementById("login-user").value.trim();
+  const password = document.getElementById("login-pass").value.trim();
+  const errEl = document.getElementById("login-error");
+  const btn = document.getElementById("login-submit");
+
+  errEl.textContent = "";
+  errEl.classList.remove("show");
+  btn.disabled = true;
+  btn.textContent = "Memeriksa...";
+
+  try {
+    const user = await callServer("apiLoginAtasan", { username: username, password: password });
+    sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify({
+      username: user.username,
+      password: password,
+      role: user.role
+    }));
+    const nextAct = pendingAuthAction;
+    closeLoginModal();
+    updateAuthUi();
+    if (currentPage === "monitoring") renderMonitoring();
+    toast(`Login berhasil sebagai ${user.username} (${user.role}).`);
+    if (typeof nextAct === "function") nextAct();
+  } catch (err) {
+    errEl.textContent = err.message || "User atau Password salah.";
+    errEl.classList.add("show");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Masuk sebagai Atasan";
+  }
+}
 
 function normalizeUnitMaster(um) {
   if (!um || typeof um !== "object") return { ...EMPTY_UNIT_MASTER };
@@ -592,7 +760,24 @@ async function syncFromServer(showSuccessToast = false) {
     };
     serverMeta = data.meta || null;
     connState = { status: "online", message: "" };
+    const existingAuth = getAtasanAuth();
+    if (existingAuth) {
+      try {
+        const verified = await callServer("apiLoginAtasan", {
+          username: existingAuth.username,
+          password: existingAuth.password
+        });
+        sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify({
+          username: verified.username,
+          password: existingAuth.password,
+          role: verified.role
+        }));
+      } catch (authErr) {
+        try { sessionStorage.removeItem(SESSION_AUTH_KEY); } catch (e) {}
+      }
+    }
     updateConnectionUi();
+    updateAuthUi();
     renderActivePage();
     if (showSuccessToast) toast("Data tersinkron dengan Google Sheets.");
     return true;
@@ -846,6 +1031,7 @@ function renderMonitoring() {
   document.querySelector(".table-wrap").style.display = rows.length ? "block" : "none";
   document.getElementById("mobile-list").style.display = "none";
 
+  const canManage = isAtasanLoggedIn();
   document.getElementById("table-body").innerHTML = rows.map((x, i) => {
     const sla = timeliness(x), target = targetDate(x), pCount = photoCount(x);
     const unitMeta = [x.plate || "—", x.unitType, x.vehicleType].filter(Boolean).join(" · ");
@@ -861,8 +1047,7 @@ function renderMonitoring() {
       <td>${badge(x.status, statusClass(x.status))}</td><td>${badge(sla, slaClass(sla))}</td>
       <td><div class="row-actions">
         <button class="icon-btn" title="Detail" onclick="showDetail('${escapeHTML(x.id)}')">↗</button>
-        <button class="icon-btn" title="Edit" onclick="openEditor('${escapeHTML(x.id)}')">✎</button>
-        <button class="icon-btn" title="Hapus" onclick="deleteIssue('${escapeHTML(x.id)}')">×</button>
+        ${canManage ? `<button class="icon-btn" title="Edit (Atasan)" onclick="openEditor('${escapeHTML(x.id)}')">✎</button><button class="icon-btn" title="Hapus (Atasan)" onclick="deleteIssue('${escapeHTML(x.id)}')">×</button>` : ""}
       </div></td>
     </tr>`;
   }).join("");
@@ -880,8 +1065,7 @@ function renderMonitoring() {
       ${pCount ? `<div style="margin-top:8px"><span class="photo-chip">📷 ${pCount} dokumentasi foto</span></div>` : ""}
       <div class="mobile-actions">
         <button class="btn btn-sm" onclick="showDetail('${escapeHTML(x.id)}')">Detail</button>
-        <button class="btn btn-sm" onclick="openEditor('${escapeHTML(x.id)}')">Edit</button>
-        <button class="btn btn-sm btn-danger" onclick="deleteIssue('${escapeHTML(x.id)}')">Hapus</button>
+        ${canManage ? `<button class="btn btn-sm" onclick="openEditor('${escapeHTML(x.id)}')">Edit</button><button class="btn btn-sm btn-danger" onclick="deleteIssue('${escapeHTML(x.id)}')">Hapus</button>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -1193,6 +1377,10 @@ function renderIssuePage(forceReset = false) {
 }
 
 function openEditor(id = null) {
+  if (id && !isAtasanLoggedIn()) {
+    openLoginModal(() => openEditor(id));
+    return;
+  }
   editingId = id;
   const item = id ? state.items.find(x => x.id === id) : null;
   document.getElementById("modal-title").textContent = item ? "Edit Issue" : "Tambah Issue Baru";
@@ -1279,6 +1467,7 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
 
   const payload = {
     isEdit: Boolean(existing),
+    auth: existing ? getAtasanAuth() : null,
     id: existing ? existing.id : "",
     rowNumber: existing ? existing.rowNumber : null,
     prevSignature: existing ? { plate: existing.plate, issue: existing.issue, reportDate: existing.reportDate } : null,
@@ -1422,7 +1611,13 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     if (onSuccess) onSuccess();
     renderActivePage();
   } catch (err) {
-    toast(err.message || "Gagal menyimpan data.");
+    const msg = err.message || "Gagal menyimpan data.";
+    toast(msg);
+    if (/Akses ditolak|User atau Password/i.test(msg) && existing) {
+      logoutAtasan(true);
+      closeEditor();
+      openLoginModal(() => openEditor(existing.id));
+    }
   } finally {
     isSaving = false;
     if (submitBtn) {
@@ -1459,6 +1654,10 @@ async function savePageIssue(e) {
 }
 
 async function deleteIssue(id) {
+  if (!isAtasanLoggedIn()) {
+    openLoginModal(() => deleteIssue(id));
+    return;
+  }
   const item = state.items.find(x => x.id === id);
   if (!item) return;
   if (!confirm(`Hapus issue ${item.plate || ""} - ${item.issue || ""}?`)) return;
@@ -1467,6 +1666,7 @@ async function deleteIssue(id) {
     try {
       toast("Menghapus baris di Google Sheets...");
       const res = await callServer("apiDeleteIssue", {
+        auth: getAtasanAuth(),
         id: item.id,
         rowNumber: item.rowNumber,
         prevSignature: { plate: item.plate, issue: item.issue, reportDate: item.reportDate }
@@ -1475,7 +1675,12 @@ async function deleteIssue(id) {
       renderActivePage();
       toast("Data issue dihapus dari Google Sheets.");
     } catch (err) {
-      toast("Gagal menghapus: " + (err.message || err));
+      const msg = err.message || String(err);
+      toast("Gagal menghapus: " + msg);
+      if (/Akses ditolak|User atau Password/i.test(msg)) {
+        logoutAtasan(true);
+        openLoginModal(() => deleteIssue(id));
+      }
     }
     return;
   }
@@ -1536,6 +1741,7 @@ function showDetail(id) {
         : `<div class="detail-value">Belum ada dokumentasi foto.</div>`}
     </div>
   </div>`;
+  document.getElementById("detail-edit").hidden = !isAtasanLoggedIn();
   document.getElementById("detail-backdrop").classList.add("open");
 }
 
@@ -1770,6 +1976,13 @@ document.getElementById("restore-file").addEventListener("change", e => {
 document.getElementById("backup-json").addEventListener("click", backupJSON);
 document.getElementById("restore-json").addEventListener("click", () => document.getElementById("restore-file").click());
 
+["auth-btn", "sidebar-auth-btn", "monitoring-auth-btn"].forEach(id =>
+  document.getElementById(id).addEventListener("click", handleAuthButtonClick)
+);
+document.getElementById("login-close").addEventListener("click", closeLoginModal);
+document.getElementById("login-cancel").addEventListener("click", closeLoginModal);
+document.getElementById("login-form").addEventListener("submit", submitLogin);
+
 ["conn-pill", "sidebar-db-btn", "banner-connect-btn", "guide-db-btn"].forEach(id =>
   document.getElementById(id).addEventListener("click", openDbModal)
 );
@@ -1783,6 +1996,7 @@ document.addEventListener("keydown", e => {
     closeEditor();
     closeDetail();
     closeDbModal();
+    closeLoginModal();
   }
 });
 window.addEventListener("resize", () => {
@@ -1791,6 +2005,7 @@ window.addEventListener("resize", () => {
 
 // Init
 updateConnectionUi();
+updateAuthUi();
 renderDashboard();
 if (isRemoteConfigured()) {
   syncFromServer(false);
