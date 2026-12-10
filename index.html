@@ -290,7 +290,7 @@ tbody tr:hover{background:#fbfdfd}
       <section class="section" id="page-issue">
         <div class="welcome">
           <div><h1>Input Issue Perbaikan</h1><p>Catat laporan kerusakan unit motor box beserta dokumentasi foto dan rencana tindakan langsung ke Google Sheets &amp; Google Drive.</p></div>
-          <button type="button" class="btn" id="issue-go-monitoring">☷ Lihat Data Monitoring</button>
+          <button type="button" class="btn" id="issue-go-monitoring" hidden>☷ Lihat Data Monitoring</button>
         </div>
         <div class="panel">
           <div class="panel-head">
@@ -343,19 +343,25 @@ tbody tr:hover{background:#fbfdfd}
       </section>
 
       <section class="section" id="page-holidays">
-        <div class="welcome"><div><h1>Pengaturan Hari Libur</h1><p>Hari libur disinkronkan ke sheet Hari Libur dan tidak dihitung dalam perhitungan SLA hari kerja.</p></div></div>
-        <div class="holiday-grid">
+        <div class="welcome">
+          <div><h1>Pengaturan Hari Libur</h1><p>Hari libur disinkronkan ke sheet Hari Libur dan tidak dihitung dalam perhitungan SLA hari kerja.</p></div>
+          <button type="button" class="btn" id="holiday-auth-btn">🔐 Login Atasan</button>
+        </div>
+        <div class="holiday-grid" id="holiday-grid">
           <div class="panel">
             <div class="panel-head"><div><div class="panel-title">Daftar Hari Libur</div><div class="panel-sub">Tanggal yang dikecualikan dari perhitungan SLA</div></div></div>
             <div class="panel-body"><div class="holiday-list" id="holiday-list"></div></div>
           </div>
-          <div class="panel">
-            <div class="panel-head"><div><div class="panel-title">Tambah Hari Libur</div><div class="panel-sub">Perubahan akan memperbarui target penyelesaian</div></div></div>
+          <div class="panel" id="holiday-editor-panel" hidden>
+            <div class="panel-head"><div><div class="panel-title" id="holiday-form-title">Tambah Hari Libur</div><div class="panel-sub" id="holiday-form-sub">Perubahan akan memperbarui target penyelesaian</div></div></div>
             <div class="panel-body">
               <form id="holiday-form" class="form-grid">
                 <div class="form-field full"><label for="holiday-date">Tanggal</label><input type="date" id="holiday-date" required></div>
                 <div class="form-field full"><label for="holiday-name">Keterangan</label><input id="holiday-name" placeholder="Contoh: Hari Raya Idulfitri" required></div>
-                <div class="form-field full"><button class="btn btn-primary" id="save-holiday-btn" type="submit">＋ Simpan Hari Libur</button></div>
+                <div class="form-field full" style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-primary" id="save-holiday-btn" type="submit" style="flex:1">＋ Simpan Hari Libur</button>
+                  <button class="btn" id="cancel-holiday-edit" type="button" hidden>Batal</button>
+                </div>
               </form>
             </div>
           </div>
@@ -512,7 +518,22 @@ function updateAuthUi() {
   const sideBtn = document.getElementById("sidebar-auth-btn");
   const sideTag = document.getElementById("sidebar-auth-tag");
   const monBtn = document.getElementById("monitoring-auth-btn");
+  const holBtn = document.getElementById("holiday-auth-btn");
   const detailEdit = document.getElementById("detail-edit");
+  const syncRoleBtn = btn => {
+    if (!btn) return;
+    if (!isRemoteConfigured()) {
+      btn.style.display = "none";
+    } else if (logged && auth) {
+      btn.style.display = "";
+      btn.className = "btn btn-atasan-on";
+      btn.textContent = `🔐 Atasan: ${auth.username} (Keluar)`;
+    } else {
+      btn.style.display = "";
+      btn.className = "btn";
+      btn.textContent = "🔐 Login Atasan";
+    }
+  };
 
   if (!isRemoteConfigured()) {
     if (topBtn) {
@@ -520,30 +541,21 @@ function updateAuthUi() {
       topBtn.innerHTML = '🔓 <span class="desktop-label">Mode Lokal</span>';
     }
     if (sideTag) sideTag.textContent = "Lokal";
-    if (monBtn) monBtn.style.display = "none";
   } else if (logged && auth) {
     if (topBtn) {
       topBtn.className = "btn btn-atasan-on";
       topBtn.innerHTML = `🔐 <span class="desktop-label">${escapeHTML(auth.username)} · Keluar</span>`;
     }
     if (sideTag) sideTag.textContent = auth.username;
-    if (monBtn) {
-      monBtn.style.display = "";
-      monBtn.className = "btn btn-atasan-on";
-      monBtn.textContent = `🔐 Atasan: ${auth.username} (Keluar)`;
-    }
   } else {
     if (topBtn) {
       topBtn.className = "btn btn-ghost";
       topBtn.innerHTML = '🔐 <span class="desktop-label">Login Atasan</span>';
     }
     if (sideTag) sideTag.textContent = "Umum";
-    if (monBtn) {
-      monBtn.style.display = "";
-      monBtn.className = "btn";
-      monBtn.textContent = "🔐 Login Atasan";
-    }
   }
+  syncRoleBtn(monBtn);
+  syncRoleBtn(holBtn);
   if (sideBtn) sideBtn.title = logged && auth ? `Login sebagai ${auth.username} (${auth.role})` : "Login Atasan";
   if (detailEdit) detailEdit.hidden = !logged;
 }
@@ -551,8 +563,12 @@ function updateAuthUi() {
 function logoutAtasan(silent = false) {
   try { sessionStorage.removeItem(SESSION_AUTH_KEY); } catch (e) {}
   pendingAuthAction = null;
+  editingHolidayPrevDate = "";
+  const holForm = document.getElementById("holiday-form");
+  if (holForm && typeof holForm.reset === "function") holForm.reset();
   updateAuthUi();
   if (currentPage === "monitoring") renderMonitoring();
+  if (currentPage === "holidays") renderHolidays();
   if (!silent) toast("Keluar dari akun Atasan.");
 }
 
@@ -611,6 +627,7 @@ async function submitLogin(e) {
     closeLoginModal();
     updateAuthUi();
     if (currentPage === "monitoring") renderMonitoring();
+    if (currentPage === "holidays") renderHolidays();
     toast(`Login berhasil sebagai ${user.username} (${user.role}).`);
     if (typeof nextAct === "function") nextAct();
   } catch (err) {
@@ -1096,10 +1113,36 @@ function renderMonitoring() {
   }
 }
 
+let editingHolidayPrevDate = "";
+
 function renderHolidays() {
+  const canManage = isAtasanLoggedIn();
+  if (!canManage) editingHolidayPrevDate = "";
+  const isEditing = Boolean(canManage && editingHolidayPrevDate);
+
+  const editorPanel = document.getElementById("holiday-editor-panel");
+  const holidayGrid = document.getElementById("holiday-grid");
+  const formTitle = document.getElementById("holiday-form-title");
+  const formSub = document.getElementById("holiday-form-sub");
+  const saveBtn = document.getElementById("save-holiday-btn");
+  const cancelBtn = document.getElementById("cancel-holiday-edit");
+
+  if (editorPanel) editorPanel.hidden = !canManage;
+  if (holidayGrid) holidayGrid.style.gridTemplateColumns = canManage ? "" : "1fr";
+  if (formTitle) formTitle.textContent = isEditing ? "Edit Hari Libur" : "Tambah Hari Libur";
+  if (formSub) {
+    formSub.textContent = isEditing
+      ? `Mengubah hari libur ${formatDate(editingHolidayPrevDate)}`
+      : "Perubahan akan memperbarui target penyelesaian";
+  }
+  if (saveBtn && !saveBtn.disabled) {
+    saveBtn.textContent = isEditing ? "Simpan Perubahan" : "＋ Simpan Hari Libur";
+  }
+  if (cancelBtn) cancelBtn.hidden = !isEditing;
+
   const sorted = [...state.holidays].sort((a, b) => a.date.localeCompare(b.date));
   document.getElementById("holiday-list").innerHTML = sorted.length
-    ? sorted.map(h => `<div class="holiday-row"><div><strong>${formatDate(h.date)}</strong><br><span>${escapeHTML(h.name)}</span></div><button class="icon-btn" title="Hapus hari libur" onclick="removeHoliday('${escapeHTML(h.date)}')">×</button></div>`).join("")
+    ? sorted.map(h => `<div class="holiday-row"><div><strong>${formatDate(h.date)}</strong><br><span>${escapeHTML(h.name)}</span></div>${canManage ? `<div class="row-actions"><button class="icon-btn" title="Edit hari libur (Atasan)" onclick="startEditHoliday('${escapeHTML(h.date)}')">✎</button><button class="icon-btn" title="Hapus hari libur (Atasan)" onclick="removeHoliday('${escapeHTML(h.date)}')">×</button></div>` : ""}</div>`).join("")
     : `<div class="empty">Belum ada hari libur yang dicatat.</div>`;
 }
 
@@ -1831,23 +1874,54 @@ function closeDetail() {
 
 // ===== Holidays =====
 
+function startEditHoliday(date) {
+  if (!isAtasanLoggedIn()) {
+    openLoginModal(() => startEditHoliday(date));
+    return;
+  }
+  const target = state.holidays.find(h => h.date === date);
+  if (!target) return;
+  editingHolidayPrevDate = target.date;
+  document.getElementById("holiday-date").value = target.date;
+  document.getElementById("holiday-name").value = target.name;
+  renderHolidays();
+}
+
+function cancelEditHoliday() {
+  editingHolidayPrevDate = "";
+  const form = document.getElementById("holiday-form");
+  if (form && typeof form.reset === "function") form.reset();
+  renderHolidays();
+}
+
 async function removeHoliday(date) {
+  if (!isAtasanLoggedIn()) {
+    openLoginModal(() => removeHoliday(date));
+    return;
+  }
   if (!confirm(`Hapus hari libur ${formatDate(date)}?`)) return;
 
   if (isRemoteConfigured()) {
     try {
-      const res = await callServer("apiDeleteHoliday", { date: date });
+      const res = await callServer("apiDeleteHoliday", { auth: getAtasanAuth(), date: date });
       if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
       if (res && Array.isArray(res.items)) state.items = res.items;
-      renderActivePage();
+      if (editingHolidayPrevDate === date) cancelEditHoliday();
+      else renderActivePage();
       toast("Hari libur dihapus dari Google Sheets; target SLA diperbarui.");
     } catch (err) {
-      toast("Gagal menghapus hari libur: " + (err.message || err));
+      const msg = err.message || String(err);
+      toast("Gagal menghapus hari libur: " + msg);
+      if (/Akses ditolak|User atau Password/i.test(msg)) {
+        logoutAtasan(true);
+        openLoginModal(() => removeHoliday(date));
+      }
     }
     return;
   }
 
   state.holidays = state.holidays.filter(h => h.date !== date);
+  if (editingHolidayPrevDate === date) cancelEditHoliday();
   persistLocal();
   renderActivePage();
   toast("Hari libur dihapus; target SLA diperbarui.");
@@ -1855,10 +1929,16 @@ async function removeHoliday(date) {
 
 async function addHoliday(e) {
   e.preventDefault();
+  if (!isAtasanLoggedIn()) {
+    openLoginModal();
+    return;
+  }
   const date = document.getElementById("holiday-date").value;
   const name = document.getElementById("holiday-name").value.trim();
   if (!date || !name) return;
-  if (state.holidays.some(h => h.date === date)) {
+
+  const isEdit = Boolean(editingHolidayPrevDate);
+  if (state.holidays.some(h => h.date === date && h.date !== editingHolidayPrevDate)) {
     toast("Tanggal tersebut sudah terdaftar.");
     return;
   }
@@ -1868,26 +1948,40 @@ async function addHoliday(e) {
     btn.disabled = true;
     btn.textContent = "Menyimpan...";
     try {
-      const res = await callServer("apiAddHoliday", { date: date, name: name });
+      const res = isEdit
+        ? await callServer("apiUpdateHoliday", { auth: getAtasanAuth(), prevDate: editingHolidayPrevDate, date: date, name: name })
+        : await callServer("apiAddHoliday", { auth: getAtasanAuth(), date: date, name: name });
       if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
       if (res && Array.isArray(res.items)) state.items = res.items;
+      editingHolidayPrevDate = "";
       document.getElementById("holiday-form").reset();
+      btn.disabled = false;
       renderActivePage();
-      toast("Hari libur disimpan ke Google Sheets.");
+      toast(isEdit ? "Hari libur diperbarui di Google Sheets." : "Hari libur disimpan ke Google Sheets.");
     } catch (err) {
-      toast("Gagal menyimpan hari libur: " + (err.message || err));
+      const msg = err.message || String(err);
+      toast("Gagal menyimpan hari libur: " + msg);
+      if (/Akses ditolak|User atau Password/i.test(msg)) {
+        logoutAtasan(true);
+        openLoginModal();
+      }
     } finally {
       btn.disabled = false;
-      btn.textContent = "＋ Simpan Hari Libur";
+      btn.textContent = editingHolidayPrevDate ? "Simpan Perubahan" : "＋ Simpan Hari Libur";
     }
     return;
   }
 
-  state.holidays.push({ date, name });
+  if (isEdit) {
+    state.holidays = state.holidays.map(h => h.date === editingHolidayPrevDate ? { ...h, date, name } : h);
+    editingHolidayPrevDate = "";
+  } else {
+    state.holidays.push({ date, name });
+  }
   persistLocal();
   document.getElementById("holiday-form").reset();
   renderActivePage();
-  toast("Hari libur berhasil ditambahkan.");
+  toast(isEdit ? "Hari libur berhasil diperbarui." : "Hari libur berhasil ditambahkan.");
 }
 
 // ===== Database Modal =====
@@ -2041,6 +2135,7 @@ document.getElementById("detail-edit").addEventListener("click", () => {
   openEditor(id);
 });
 document.getElementById("holiday-form").addEventListener("submit", addHoliday);
+document.getElementById("cancel-holiday-edit").addEventListener("click", cancelEditHoliday);
 ["search-input", "filter-status", "filter-sla", "filter-branch"].forEach(id =>
   document.getElementById(id).addEventListener(id === "search-input" ? "input" : "change", renderMonitoring)
 );
@@ -2058,7 +2153,7 @@ document.getElementById("restore-file").addEventListener("change", e => {
 document.getElementById("backup-json").addEventListener("click", backupJSON);
 document.getElementById("restore-json").addEventListener("click", () => document.getElementById("restore-file").click());
 
-["auth-btn", "sidebar-auth-btn", "monitoring-auth-btn"].forEach(id =>
+["auth-btn", "sidebar-auth-btn", "monitoring-auth-btn", "holiday-auth-btn"].forEach(id =>
   document.getElementById(id).addEventListener("click", handleAuthButtonClick)
 );
 document.getElementById("login-close").addEventListener("click", closeLoginModal);
