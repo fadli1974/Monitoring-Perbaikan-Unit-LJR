@@ -407,8 +407,6 @@ tbody tr:hover{background:#fbfdfd}
   </div>
 </div>
 
-<datalist id="branch-options"></datalist>
-<datalist id="plate-options"></datalist>
 <input type="file" id="restore-file" accept=".json,application/json" hidden>
 <div class="toast" id="toast"></div>
 
@@ -437,6 +435,7 @@ const SEED = {
   ]
 };
 
+const EMPTY_UNIT_MASTER = { units: [], branches: [], plates: [], unitTypes: [], vehicleTypes: [] };
 let state = loadLocalState();
 let serverMeta = null;
 let currentPage = "dashboard";
@@ -444,6 +443,17 @@ let editingId = null;
 let detailId = null;
 let isSaving = false;
 let connState = { status: "local", message: "" };
+
+function normalizeUnitMaster(um) {
+  if (!um || typeof um !== "object") return { ...EMPTY_UNIT_MASTER };
+  return {
+    units: Array.isArray(um.units) ? um.units : [],
+    branches: Array.isArray(um.branches) ? um.branches : [],
+    plates: Array.isArray(um.plates) ? um.plates : [],
+    unitTypes: Array.isArray(um.unitTypes) ? um.unitTypes : [],
+    vehicleTypes: Array.isArray(um.vehicleTypes) ? um.vehicleTypes : []
+  };
+}
 
 function isGasHost() {
   return typeof window.google !== "undefined" && Boolean(window.google.script && window.google.script.run);
@@ -460,9 +470,15 @@ function isRemoteConfigured() {
 function loadLocalState() {
   try {
     const saved = JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || "null");
-    if (saved && Array.isArray(saved.items) && Array.isArray(saved.holidays)) return saved;
+    if (saved && Array.isArray(saved.items) && Array.isArray(saved.holidays)) {
+      return {
+        items: saved.items,
+        holidays: saved.holidays,
+        unitMaster: normalizeUnitMaster(saved.unitMaster)
+      };
+    }
   } catch (e) {}
-  return JSON.parse(JSON.stringify(SEED));
+  return { ...JSON.parse(JSON.stringify(SEED)), unitMaster: { ...EMPTY_UNIT_MASTER } };
 }
 
 function persistLocal() {
@@ -536,7 +552,7 @@ function callServer(action, arg) {
 }
 
 function renderActivePage() {
-  refreshFieldDatalists();
+  if (pageFormInitialized) syncIssueDropdowns("p", null);
   renderDashboard();
   if (currentPage === "issue") renderRecentIssues();
   if (currentPage === "monitoring") renderMonitoring();
@@ -562,7 +578,8 @@ async function syncFromServer(showSuccessToast = false) {
     const data = await callServer("apiBootstrap", null);
     state = {
       items: Array.isArray(data.items) ? data.items : [],
-      holidays: Array.isArray(data.holidays) ? data.holidays : []
+      holidays: Array.isArray(data.holidays) ? data.holidays : [],
+      unitMaster: normalizeUnitMaster(data.unitMaster)
     };
     serverMeta = data.meta || null;
     connState = { status: "online", message: "" };
@@ -797,7 +814,7 @@ function filteredItems() {
   const sla = document.getElementById("filter-sla")?.value || "";
   const branch = document.getElementById("filter-branch")?.value || "";
   return state.items.filter(x => {
-    const searchText = [x.id, x.branch, x.plate, x.issue, x.actionPlan].join(" ").toLowerCase();
+    const searchText = [x.id, x.branch, x.plate, x.unitType, x.vehicleType, x.issue, x.actionPlan].join(" ").toLowerCase();
     return (!q || searchText.includes(q)) && (!status || x.status === status) && (!sla || timeliness(x) === sla) && (!branch || x.branch === branch);
   }).sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
 }
@@ -822,9 +839,10 @@ function renderMonitoring() {
 
   document.getElementById("table-body").innerHTML = rows.map((x, i) => {
     const sla = timeliness(x), target = targetDate(x), pCount = photoCount(x);
+    const unitMeta = [x.plate || "—", x.unitType, x.vehicleType].filter(Boolean).join(" · ");
     return `<tr>
       <td>${i + 1}</td>
-      <td><div class="cell-main">${escapeHTML(x.branch || "—")}</div><div class="cell-sub">${escapeHTML(x.plate || "—")}</div></td>
+      <td><div class="cell-main">${escapeHTML(x.branch || "—")}</div><div class="cell-sub">${escapeHTML(unitMeta)}</div></td>
       <td>
         <div class="cell-main issue-cell">${escapeHTML(x.issue)}</div>
         <div class="cell-sub">${escapeHTML(x.actionPlan || "Action plan belum diisi")}</div>
@@ -876,19 +894,81 @@ function renderHolidays() {
 
 let pageFormInitialized = false;
 
-function refreshFieldDatalists() {
-  const branches = [...new Set(state.items.map(x => x.branch).filter(Boolean))].sort();
-  const plates = [...new Set(state.items.map(x => x.plate).filter(Boolean))].sort();
-  const brList = document.getElementById("branch-options");
-  const plList = document.getElementById("plate-options");
-  if (brList) brList.innerHTML = branches.map(b => `<option value="${escapeHTML(b)}">`).join("");
-  if (plList) plList.innerHTML = plates.map(p => `<option value="${escapeHTML(p)}">`).join("");
+function getMasterOptions(selectedBranch = "", item = null) {
+  const um = normalizeUnitMaster(state.unitMaster);
+  const fromItems = key => [...new Set(state.items.map(x => x[key]).filter(Boolean))].sort();
+
+  const branches = um.branches.length ? um.branches.slice() : fromItems("branch");
+  let filteredPlates = um.units.length
+    ? um.units
+        .filter(u => !selectedBranch || u.branch === selectedBranch)
+        .map(u => u.plate)
+        .filter(Boolean)
+    : state.items
+        .filter(x => !selectedBranch || x.branch === selectedBranch)
+        .map(x => x.plate)
+        .filter(Boolean);
+
+  if (!filteredPlates.length) {
+    filteredPlates = um.plates.length ? um.plates.slice() : fromItems("plate");
+  } else {
+    filteredPlates = [...new Set(filteredPlates)].sort();
+  }
+
+  const unitTypes = um.unitTypes.length ? um.unitTypes.slice() : fromItems("unitType");
+  const vehicleTypes = um.vehicleTypes.length ? um.vehicleTypes.slice() : fromItems("vehicleType");
+
+  if (item) {
+    if (item.branch && !branches.includes(item.branch)) branches.unshift(item.branch);
+    if (item.plate && !filteredPlates.includes(item.plate)) filteredPlates.unshift(item.plate);
+    if (item.unitType && !unitTypes.includes(item.unitType)) unitTypes.unshift(item.unitType);
+    if (item.vehicleType && !vehicleTypes.includes(item.vehicleType)) vehicleTypes.unshift(item.vehicleType);
+  }
+
+  return { branches, plates: filteredPlates, unitTypes, vehicleTypes };
 }
 
-function renderIssueFields(containerId, prefix, item = null) {
+function buildSelectOptions(list, placeholder, currentVal) {
+  const opts = [`<option value="">${escapeHTML(placeholder)}</option>`];
+  const seen = new Set();
+  list.forEach(v => {
+    if (!v || seen.has(v)) return;
+    seen.add(v);
+    opts.push(`<option value="${escapeHTML(v)}" ${currentVal === v ? "selected" : ""}>${escapeHTML(v)}</option>`);
+  });
+  if (currentVal && !seen.has(currentVal)) {
+    opts.push(`<option value="${escapeHTML(currentVal)}" selected>${escapeHTML(currentVal)}</option>`);
+  }
+  return opts.join("");
+}
+
+function syncIssueDropdowns(prefix, item = null) {
+  const branchEl = document.getElementById(`${prefix}-branch`);
+  const plateEl = document.getElementById(`${prefix}-plate`);
+  const unitEl = document.getElementById(`${prefix}-unitType`);
+  const vehicleEl = document.getElementById(`${prefix}-vehicleType`);
+  if (!branchEl || !plateEl || !unitEl || !vehicleEl) return;
+
+  const curBranch = item ? (item.branch || "") : branchEl.value;
+  const curPlate = item ? (item.plate || "") : plateEl.value;
+  const curUnit = item ? (item.unitType || "") : unitEl.value;
+  const curVehicle = item ? (item.vehicleType || "") : vehicleEl.value;
+
+  const opts = getMasterOptions(curBranch, item);
+  branchEl.innerHTML = buildSelectOptions(opts.branches, "-- Pilih Cabang --", curBranch);
+  plateEl.innerHTML = buildSelectOptions(opts.plates, "-- Pilih Nomor Polisi --", curPlate);
+  unitEl.innerHTML = buildSelectOptions(opts.unitTypes, "-- Pilih Jenis Unit --", curUnit);
+  vehicleEl.innerHTML = buildSelectOptions(opts.vehicleTypes, "-- Pilih Jenis Kendaraan --", curVehicle);
+
+  unitEl.required = opts.unitTypes.length > 0 && prefix === "p";
+  vehicleEl.required = opts.vehicleTypes.length > 0 && prefix === "p";
+}
+
+function renderIssueFields(containerId, prefix, item = null, mode = "edit") {
   const container = document.getElementById(containerId);
   if (!container) return;
   const val = key => escapeHTML(item?.[key] ?? "");
+  const isCreatePage = mode === "create";
 
   const photoField = (key, label) => {
     const rawVal = cleanPhotoValue(item?.[key]);
@@ -913,14 +993,9 @@ function renderIssueFields(containerId, prefix, item = null) {
   const statuses = allStatuses();
   const currentStatus = item?.status || "Belum Diproses";
 
-  container.innerHTML = `
-    <div class="form-field"><label for="${prefix}-branch">Cabang *</label><input id="${prefix}-branch" list="branch-options" required value="${val("branch")}" placeholder="Nama cabang"></div>
-    <div class="form-field"><label for="${prefix}-plate">Nomor Polisi *</label><input id="${prefix}-plate" list="plate-options" required value="${val("plate")}" placeholder="Contoh: B 1234 XYZ"></div>
-    <div class="form-field full"><label for="${prefix}-issue">Issue / Kerusakan *</label><textarea id="${prefix}-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
-    ${photoField("evidencePhoto", "Bukti Foto Kerusakan")}
+  const editOnlyHtml = isCreatePage ? "" : `
     <div class="form-field"><label for="${prefix}-actionPlan">Action Plan</label><textarea id="${prefix}-actionPlan" placeholder="Rencana tindakan perbaikan">${val("actionPlan")}</textarea></div>
-    <div class="form-field"><label for="${prefix}-reportDate">Tanggal Laporan *</label><input id="${prefix}-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"></div>
-    <div class="form-field"><label for="${prefix}-sla">SLA (Hari Kerja) *</label><input id="${prefix}-sla" type="number" min="0" step="1" required value="${val("sla")}" placeholder="Contoh: 7"></div>
+    <div class="form-field"><label for="${prefix}-sla">SLA (Hari Kerja)</label><input id="${prefix}-sla" type="number" min="0" step="1" value="${val("sla")}" placeholder="Contoh: 7"></div>
     <div class="form-field"><label for="${prefix}-targetPreview">Target Penyelesaian</label><input id="${prefix}-targetPreview" readonly value="${item ? formatDate(targetDate(item)) : "Otomatis setelah tanggal & SLA diisi"}"><div class="form-help">Dihitung otomatis, tidak perlu diinput.</div></div>
     <div class="form-field"><label for="${prefix}-actualDate">Selesai (Tanggal Aktual)</label><input id="${prefix}-actualDate" type="date" value="${val("actualDate")}"></div>
     <div class="form-field"><label for="${prefix}-status">Status *</label><select id="${prefix}-status" required>${statuses.map(s => `<option value="${escapeHTML(s)}" ${currentStatus === s ? "selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select></div>
@@ -928,10 +1003,66 @@ function renderIssueFields(containerId, prefix, item = null) {
     ${photoField("repairPhoto2", "Foto Perbaikan 2")}
   `;
 
-  ["reportDate", "sla"].forEach(k => document.getElementById(`${prefix}-${k}`).addEventListener("input", () => updateTargetPreview(prefix)));
-  updateTargetPreview(prefix);
+  container.innerHTML = `
+    <div class="form-field"><label for="${prefix}-branch">Cabang *</label><select id="${prefix}-branch" required></select></div>
+    <div class="form-field"><label for="${prefix}-plate">Nomor Polisi *</label><select id="${prefix}-plate" required></select></div>
+    <div class="form-field"><label for="${prefix}-unitType">Jenis Unit</label><select id="${prefix}-unitType"></select></div>
+    <div class="form-field"><label for="${prefix}-vehicleType">Jenis Kendaraan</label><select id="${prefix}-vehicleType"></select></div>
+    <div class="form-field"><label for="${prefix}-reportDate">Tanggal Laporan *</label><input id="${prefix}-reportDate" type="date" required value="${val("reportDate") || (item ? "" : todayISO())}"><div class="form-help">Otomatis terisi tanggal hari ini saat Cabang dipilih.</div></div>
+    ${photoField("evidencePhoto", "Bukti Foto Kerusakan")}
+    <div class="form-field full"><label for="${prefix}-issue">Issue / Kerusakan *</label><textarea id="${prefix}-issue" required placeholder="Uraikan kerusakan unit">${val("issue")}</textarea></div>
+    ${editOnlyHtml}
+  `;
 
-  ["evidencePhoto", "repairPhoto1", "repairPhoto2"].forEach(key => {
+  syncIssueDropdowns(prefix, item);
+
+  const branchEl = document.getElementById(`${prefix}-branch`);
+  const plateEl = document.getElementById(`${prefix}-plate`);
+  const unitEl = document.getElementById(`${prefix}-unitType`);
+  const vehicleEl = document.getElementById(`${prefix}-vehicleType`);
+  const reportDateEl = document.getElementById(`${prefix}-reportDate`);
+
+  branchEl.addEventListener("change", () => {
+    const selectedBranch = branchEl.value;
+    if (selectedBranch && isCreatePage && reportDateEl) {
+      reportDateEl.value = todayISO();
+    }
+    const opts = getMasterOptions(selectedBranch, item);
+    const prevPlate = plateEl.value;
+    const keepPlate = opts.plates.includes(prevPlate);
+    plateEl.innerHTML = buildSelectOptions(opts.plates, "-- Pilih Nomor Polisi --", keepPlate ? prevPlate : "");
+    plateEl.value = keepPlate ? prevPlate : "";
+    if (!keepPlate && !item) {
+      unitEl.value = "";
+      vehicleEl.value = "";
+    }
+  });
+
+  plateEl.addEventListener("change", () => {
+    const selectedPlate = plateEl.value;
+    if (!selectedPlate) return;
+    const um = normalizeUnitMaster(state.unitMaster);
+    const match = um.units.find(u => u.plate === selectedPlate && (!branchEl.value || u.branch === branchEl.value))
+      || um.units.find(u => u.plate === selectedPlate);
+    if (!match) return;
+    if (!branchEl.value && match.branch) {
+      branchEl.value = match.branch;
+      if (isCreatePage && reportDateEl) reportDateEl.value = todayISO();
+    }
+    if (match.unitType) unitEl.value = match.unitType;
+    if (match.vehicleType) vehicleEl.value = match.vehicleType;
+  });
+
+  if (!isCreatePage) {
+    ["reportDate", "sla"].forEach(k => {
+      const el = document.getElementById(`${prefix}-${k}`);
+      if (el) el.addEventListener("input", () => updateTargetPreview(prefix));
+    });
+    updateTargetPreview(prefix);
+  }
+
+  const photoKeys = isCreatePage ? ["evidencePhoto"] : ["evidencePhoto", "repairPhoto1", "repairPhoto2"];
+  photoKeys.forEach(key => {
     document.getElementById(`${prefix}-${key}-file`).addEventListener("change", e => {
       const f = e.target.files[0];
       if (!f) return;
@@ -981,20 +1112,20 @@ function renderRecentIssues() {
 }
 
 function renderIssuePage(forceReset = false) {
-  refreshFieldDatalists();
   if (!pageFormInitialized || forceReset) {
-    renderIssueFields("page-form-fields", "p", null);
+    renderIssueFields("page-form-fields", "p", null, "create");
     pageFormInitialized = true;
+  } else {
+    syncIssueDropdowns("p", null);
   }
   renderRecentIssues();
 }
 
 function openEditor(id = null) {
   editingId = id;
-  refreshFieldDatalists();
   const item = id ? state.items.find(x => x.id === id) : null;
   document.getElementById("modal-title").textContent = item ? "Edit Issue" : "Tambah Issue Baru";
-  renderIssueFields("form-fields", "m", item);
+  renderIssueFields("form-fields", "m", item, item ? "edit" : "create");
   document.getElementById("modal-backdrop").classList.add("open");
 }
 
@@ -1043,7 +1174,11 @@ async function prepareDriveUploadFile(file) {
 
 async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defaultBtnText, onSuccess }) {
   if (isSaving) return;
-  const get = field => document.getElementById(`${prefix}-${field}`).value.trim();
+  const get = field => {
+    const el = document.getElementById(`${prefix}-${field}`);
+    return el ? el.value.trim() : "";
+  };
+  const rawSla = get("sla");
 
   const payload = {
     isEdit: Boolean(existing),
@@ -1052,12 +1187,14 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     prevSignature: existing ? { plate: existing.plate, issue: existing.issue, reportDate: existing.reportDate } : null,
     branch: get("branch"),
     plate: get("plate"),
+    unitType: get("unitType"),
+    vehicleType: get("vehicleType"),
     issue: get("issue"),
     actionPlan: get("actionPlan"),
     reportDate: get("reportDate"),
-    sla: Number(get("sla")),
+    sla: rawSla === "" ? "" : Number(rawSla),
     actualDate: get("actualDate"),
-    status: get("status")
+    status: get("status") || "Belum Diproses"
   };
 
   isSaving = true;
@@ -1065,8 +1202,11 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
   if (secondaryBtn) secondaryBtn.disabled = true;
 
   try {
+    const photoKeys = ["evidencePhoto", "repairPhoto1", "repairPhoto2"].filter(
+      key => Boolean(document.getElementById(`${prefix}-${key}-file`))
+    );
     let hasNewFile = false;
-    for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+    for (const key of photoKeys) {
       const file = document.getElementById(`${prefix}-${key}-file`).files[0];
       if (file) hasNewFile = true;
     }
@@ -1077,7 +1217,7 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
     }
 
     if (isRemoteConfigured()) {
-      for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+      for (const key of photoKeys) {
         const file = document.getElementById(`${prefix}-${key}-file`).files[0];
         const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
         const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
@@ -1107,6 +1247,8 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
         id: existing?.id || ("MB-" + Date.now()),
         branch: payload.branch,
         plate: payload.plate,
+        unitType: payload.unitType,
+        vehicleType: payload.vehicleType,
         issue: payload.issue,
         actionPlan: payload.actionPlan,
         reportDate: payload.reportDate,
@@ -1117,7 +1259,7 @@ async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defa
         repairPhoto1: existing?.repairPhoto1 || "",
         repairPhoto2: existing?.repairPhoto2 || ""
       };
-      for (const key of ["evidencePhoto", "repairPhoto1", "repairPhoto2"]) {
+      for (const key of photoKeys) {
         const file = document.getElementById(`${prefix}-${key}-file`).files[0];
         const urlVal = document.getElementById(`${prefix}-${key}-url`).value.trim();
         const remove = document.getElementById(`${prefix}-${key}-remove`).checked;
@@ -1237,6 +1379,8 @@ function showDetail(id) {
 
   document.getElementById("detail-body").innerHTML = `<div class="detail-grid">
     ${item("Issue / Kerusakan", x.issue, true)}
+    ${item("Jenis Unit", x.unitType)}
+    ${item("Jenis Kendaraan", x.vehicleType)}
     ${item("Status", x.status)}
     ${item("Ketepatan Penyelesaian", sla)}
     ${item("Action Plan", x.actionPlan, true)}
@@ -1340,6 +1484,7 @@ function renderDbMeta() {
       <div><b>Spreadsheet:</b> ${escapeHTML(serverMeta.spreadsheetName || "—")}</div>
       <div><b>Sheet Monitoring:</b> <code>${escapeHTML(serverMeta.monitoringSheetName || "—")}</code> (GID: ${escapeHTML(serverMeta.monitoringSheetGid)}, Baris Header: ${escapeHTML(serverMeta.headerRow)})</div>
       <div><b>Kolom Terpetakan:</b> ${escapeHTML((serverMeta.detectedColumns || []).join(", ") || "—")}</div>
+      <div><b>Data Dropdown Unit:</b> <code>${escapeHTML(serverMeta.unitMasterSheetName || "Belum terbaca")}</code> (${escapeHTML(serverMeta.totalUnits ?? 0)} unit, GID: ${escapeHTML(serverMeta.unitMasterGid || "—")})</div>
       <div><b>Folder Drive Foto:</b> ${escapeHTML(serverMeta.driveFolderName || "—")} ${serverMeta.driveFolderId ? `(<code>${escapeHTML(serverMeta.driveFolderId)}</code>)` : ""}</div>
       <div><b>Sinkron Terakhir:</b> ${escapeHTML(serverMeta.syncedAt || "—")}</div>
     `;
@@ -1397,9 +1542,9 @@ function csvCell(v) {
 }
 
 function exportCSV() {
-  const headers = ["No.", "Cabang", "Nopol", "Issue / Kerusakan", "Action Plan", "Tanggal Laporan", "SLA (Hari Kerja)", "Target Penyelesaian", "Actual Penyelesaian", "Statusnya", "Ketepatan Penyelesaian", "Bukti Foto", "Foto Perbaikan 1", "Foto Perbaikan 2"];
+  const headers = ["No.", "Cabang", "Nopol", "Jenis Unit", "Jenis Kendaraan", "Issue / Kerusakan", "Action Plan", "Tanggal Laporan", "SLA (Hari Kerja)", "Target Penyelesaian", "Actual Penyelesaian", "Statusnya", "Ketepatan Penyelesaian", "Bukti Foto", "Foto Perbaikan 1", "Foto Perbaikan 2"];
   const rows = state.items.filter(x => x.issue).map((x, i) => [
-    i + 1, x.branch, x.plate, x.issue, x.actionPlan, x.reportDate, x.sla, targetDate(x), x.actualDate, x.status, timeliness(x),
+    i + 1, x.branch, x.plate, x.unitType || "", x.vehicleType || "", x.issue, x.actionPlan, x.reportDate, x.sla, targetDate(x), x.actualDate, x.status, timeliness(x),
     cleanPhotoValue(x.evidencePhoto), cleanPhotoValue(x.repairPhoto1), cleanPhotoValue(x.repairPhoto2)
   ]);
   const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(";")).join("\r\n");
@@ -1505,7 +1650,6 @@ window.addEventListener("resize", () => {
 
 // Init
 updateConnectionUi();
-refreshFieldDatalists();
 renderDashboard();
 if (isRemoteConfigured()) {
   syncFromServer(false);
