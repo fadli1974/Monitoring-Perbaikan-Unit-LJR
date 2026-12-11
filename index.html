@@ -391,6 +391,10 @@ tbody tr:hover{background:#fbfdfd}
       <section class="section" id="page-timeline">
         <div class="welcome">
           <div><h1>Timeline Perbaikan</h1><p>Jadwal dan linimasa perbaikan unit dari Tanggal Laporan menuju Target SLA hingga Tanggal Aktual Selesai. Klik baris untuk melihat detail.</p></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="mini-badge" id="tl-sheet-badge">Sheet: Timeline Perbaikan</span>
+            <button type="button" class="btn btn-sm" id="tl-sync-sheet-btn" hidden>↻ Sinkronkan Sheet Timeline</button>
+          </div>
         </div>
         <div class="panel">
           <div class="toolbar">
@@ -635,6 +639,8 @@ function updateAuthUi() {
   }
   syncRoleBtn(monBtn);
   syncRoleBtn(holBtn);
+  const tlSyncBtn = document.getElementById("tl-sync-sheet-btn");
+  if (tlSyncBtn) tlSyncBtn.hidden = !(logged && isRemoteConfigured());
   if (sideBtn) sideBtn.title = logged && auth ? `Login sebagai ${auth.username} (${auth.role})` : "Login Atasan";
   if (detailEdit) detailEdit.hidden = !logged;
 }
@@ -747,12 +753,14 @@ function loadLocalState() {
     if (saved && Array.isArray(saved.items) && Array.isArray(saved.holidays)) {
       return {
         items: saved.items,
+        timelineItems: Array.isArray(saved.timelineItems) ? saved.timelineItems : saved.items,
         holidays: saved.holidays,
         unitMaster: normalizeUnitMaster(saved.unitMaster)
       };
     }
   } catch (e) {}
-  return { ...JSON.parse(JSON.stringify(SEED)), unitMaster: { ...EMPTY_UNIT_MASTER } };
+  const freshSeed = JSON.parse(JSON.stringify(SEED));
+  return { ...freshSeed, timelineItems: JSON.parse(JSON.stringify(SEED.items)), unitMaster: { ...EMPTY_UNIT_MASTER } };
 }
 
 function persistLocal() {
@@ -853,10 +861,15 @@ async function syncFromServer(showSuccessToast = false) {
     const data = await callServer("apiBootstrap", { forceFresh: Boolean(showSuccessToast) });
     state = {
       items: Array.isArray(data.items) ? data.items : [],
+      timelineItems: Array.isArray(data.timelineItems) ? data.timelineItems : (Array.isArray(data.items) ? data.items : []),
       holidays: Array.isArray(data.holidays) ? data.holidays : [],
       unitMaster: normalizeUnitMaster(data.unitMaster)
     };
     serverMeta = data.meta || null;
+    const tlBadge = document.getElementById("tl-sheet-badge");
+    if (tlBadge && serverMeta && serverMeta.timelineSheetName) {
+      tlBadge.textContent = `Sheet: ${serverMeta.timelineSheetName}`;
+    }
     connState = { status: "online", message: "" };
     const existingAuth = getAtasanAuth();
     if (existingAuth) {
@@ -1117,23 +1130,27 @@ function renderDashboard() {
     : `<div class="empty">Belum ada data cabang.</div>`;
 }
 
-function syncFilterDropdowns(statusId, branchId) {
+function timelineSourceItems() {
+  return (Array.isArray(state.timelineItems) && state.timelineItems.length) ? state.timelineItems : state.items;
+}
+
+function syncFilterDropdowns(statusId, branchId, sourceList = state.items) {
   const st = document.getElementById(statusId);
   const br = document.getElementById(branchId);
   if (!st || !br) return;
   const oldSt = st.value, oldBr = br.value;
   st.innerHTML = '<option value="">Semua Status</option>' + allStatuses().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
-  br.innerHTML = '<option value="">Semua Cabang</option>' + [...new Set(state.items.map(x => x.branch).filter(Boolean))].sort().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
+  br.innerHTML = '<option value="">Semua Cabang</option>' + [...new Set(sourceList.map(x => x.branch).filter(Boolean))].sort().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
   st.value = oldSt;
   br.value = oldBr;
 }
 
-function filterRowsByControls(searchId, statusId, slaId, branchId) {
+function filterRowsByControls(searchId, statusId, slaId, branchId, sourceList = state.items) {
   const q = (document.getElementById(searchId)?.value || "").toLowerCase().trim();
   const status = document.getElementById(statusId)?.value || "";
   const sla = document.getElementById(slaId)?.value || "";
   const branch = document.getElementById(branchId)?.value || "";
-  return state.items.filter(x => {
+  return sourceList.filter(x => {
     const searchText = [x.id, x.branch, x.plate, x.unitType, x.vehicleType, x.issue, x.actionPlan].join(" ").toLowerCase();
     return (!q || searchText.includes(q)) && (!status || x.status === status) && (!sla || timeliness(x) === sla) && (!branch || x.branch === branch);
   });
@@ -1272,12 +1289,13 @@ function buildTimelineWindow(rows, today) {
 }
 
 function renderTimeline() {
-  syncFilterDropdowns("tl-filter-status", "tl-filter-branch");
-  const rows = filterRowsByControls("tl-search", "tl-filter-status", "tl-filter-sla", "tl-filter-branch")
+  const tlSource = timelineSourceItems();
+  syncFilterDropdowns("tl-filter-status", "tl-filter-branch", tlSource);
+  const rows = filterRowsByControls("tl-search", "tl-filter-status", "tl-filter-sla", "tl-filter-branch", tlSource)
     .filter(x => x.issue && parseDate(x.reportDate))
     .sort((a, b) => (a.reportDate || "").localeCompare(b.reportDate || "") || (a.branch || "").localeCompare(b.branch || ""));
 
-  const totalIssueCount = state.items.filter(x => x.issue).length;
+  const totalIssueCount = tlSource.filter(x => x.issue).length;
   document.getElementById("tl-result-count").textContent = `Menampilkan ${rows.length} dari ${totalIssueCount} issue`;
 
   const board = document.getElementById("tl-board");
@@ -1814,12 +1832,14 @@ function applySavedItemsToState(res, existing) {
   if (!res) return;
   if (Array.isArray(res.items)) {
     state.items = res.items;
+    state.timelineItems = Array.isArray(res.timelineItems) ? res.timelineItems : res.items;
     return;
   }
   const returned = Array.isArray(res.savedItems) && res.savedItems.length
     ? res.savedItems
     : (res.item ? [res.item] : []);
   if (!returned.length) return;
+  if (!Array.isArray(state.timelineItems)) state.timelineItems = [];
   if (existing) {
     const updated = returned[0];
     let replaced = false;
@@ -1839,14 +1859,27 @@ function applySavedItemsToState(res, existing) {
       return x;
     });
     if (!replaced) state.items = [...state.items, updated];
+
+    let tlReplaced = false;
+    state.timelineItems = state.timelineItems.map(x => {
+      const sameId = x.id === existing.id || (updated.id && x.id === updated.id);
+      if (!tlReplaced && sameId) {
+        tlReplaced = true;
+        return { ...x, ...updated, rowNumber: x.rowNumber, unitType: updated.unitType || x.unitType || "", vehicleType: updated.vehicleType || x.vehicleType || "" };
+      }
+      return x;
+    });
+    if (!tlReplaced) state.timelineItems = [...state.timelineItems, updated];
   } else {
     state.items = [...state.items, ...returned];
+    state.timelineItems = [...state.timelineItems, ...returned];
   }
 }
 
 function applyDeletedItemToState(res, item) {
   if (res && Array.isArray(res.items)) {
     state.items = res.items;
+    state.timelineItems = Array.isArray(res.timelineItems) ? res.timelineItems : res.items;
     return;
   }
   const delId = (res && res.deletedId) || (item && item.id) || "";
@@ -1859,6 +1892,9 @@ function applyDeletedItemToState(res, item) {
     .map(x => (delRow && x.rowNumber && x.rowNumber > delRow)
       ? { ...x, rowNumber: x.rowNumber - 1 }
       : x);
+  if (Array.isArray(state.timelineItems)) {
+    state.timelineItems = state.timelineItems.filter(x => x.id !== delId && (!item || x.id !== item.id));
+  }
 }
 
 async function submitIssueForm({ prefix, existing, submitBtn, secondaryBtn, defaultBtnText, onSuccess }) {
@@ -2145,7 +2181,7 @@ function renderDetailPhotoCard(label, rawUrl) {
 
 function showDetail(id) {
   detailId = id;
-  const x = state.items.find(a => a.id === id);
+  const x = state.items.find(a => a.id === id) || timelineSourceItems().find(a => a.id === id);
   if (!x) return;
   const sla = timeliness(x);
   const photos = [
@@ -2220,6 +2256,7 @@ async function removeHoliday(date) {
       const res = await callServer("apiDeleteHoliday", { auth: getAtasanAuth(), date: date });
       if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
       if (res && Array.isArray(res.items)) state.items = res.items;
+      if (res && Array.isArray(res.timelineItems)) state.timelineItems = res.timelineItems;
       if (editingHolidayPrevDate === date) cancelEditHoliday();
       else renderActivePage();
       toast("Hari libur dihapus dari Google Sheets; target SLA diperbarui.");
@@ -2267,6 +2304,7 @@ async function addHoliday(e) {
         : await callServer("apiAddHoliday", { auth: getAtasanAuth(), date: date, name: name });
       if (res && Array.isArray(res.holidays)) state.holidays = res.holidays;
       if (res && Array.isArray(res.items)) state.items = res.items;
+      if (res && Array.isArray(res.timelineItems)) state.timelineItems = res.timelineItems;
       editingHolidayPrevDate = "";
       document.getElementById("holiday-form").reset();
       btn.disabled = false;
@@ -2469,6 +2507,24 @@ document.getElementById("tl-clear-filter").addEventListener("click", () => {
   document.getElementById("tl-filter-sla").value = "";
   document.getElementById("tl-filter-branch").value = "";
   renderTimeline();
+});
+document.getElementById("tl-sync-sheet-btn").addEventListener("click", async () => {
+  if (!isAtasanLoggedIn()) { openLoginModal(); return; }
+  const btn = document.getElementById("tl-sync-sheet-btn");
+  btn.disabled = true;
+  btn.textContent = "Menyinkronkan...";
+  try {
+    const res = await callServer("apiSyncTimeline", { auth: getAtasanAuth() });
+    if (res && Array.isArray(res.items)) state.items = res.items;
+    if (res && Array.isArray(res.timelineItems)) state.timelineItems = res.timelineItems;
+    renderTimeline();
+    toast(`Sheet Timeline Perbaikan disinkronkan (${(res && res.count) || state.timelineItems.length} baris).`);
+  } catch (err) {
+    toast("Gagal sinkronisasi sheet Timeline: " + (err.message || err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "↻ Sinkronkan Sheet Timeline";
+  }
 });
 document.getElementById("restore-file").addEventListener("change", e => {
   if (e.target.files[0]) restoreJSON(e.target.files[0]);
