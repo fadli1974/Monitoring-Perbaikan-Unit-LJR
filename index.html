@@ -88,6 +88,18 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .branch-item{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}
 .branch-item strong{color:var(--navy)}
 .mini-badge{background:#eef5f5;color:#47626a;padding:3px 8px;border-radius:30px;font-size:11px;font-weight:800}
+.vchart-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.vchart-highlight{display:inline-flex;align-items:center;gap:6px;background:var(--teal2);color:var(--teal);padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800}
+.vchart-wrap{overflow-x:auto;padding-bottom:4px}
+.vchart-plot{position:relative;display:flex;align-items:flex-end;gap:12px;min-height:220px;padding:24px 10px 8px;border-bottom:1.5px solid #dce6e8;background:repeating-linear-gradient(to top,transparent,transparent 43px,#f1f5f6 44px)}
+.vchart-col{flex:1 1 0;min-width:74px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.vchart-val{font-size:12px;font-weight:850;color:var(--navy);line-height:1.1;text-align:center}
+.vchart-subval{font-size:10px;color:var(--muted);font-weight:600;line-height:1.1;text-align:center}
+.vchart-bar-slot{width:100%;height:145px;display:flex;align-items:flex-end;justify-content:center}
+.vchart-bar{width:min(44px,82%);border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,#2fb5a8,#137e76);box-shadow:0 4px 10px #0f8b8222;transition:height .25s ease}
+.vchart-bar.is-top{background:linear-gradient(180deg,#0f8b82,#0b5e63);box-shadow:0 6px 14px #0f8b8233}
+.vchart-lbl{font-size:11px;font-weight:750;color:var(--ink);text-align:center;line-height:1.25;max-width:105px;overflow-wrap:anywhere}
+.vchart-plates{font-size:9.5px;color:var(--muted);text-align:center;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .section{display:none}.section.active{display:block}
 .toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--line)}
 .search{position:relative;flex:1;min-width:210px}
@@ -327,9 +339,24 @@ tbody tr:hover{background:#fbfdfd}
             <div class="panel-body"><div class="sla-list" id="sla-summary"></div></div>
           </div>
         </div>
-        <div class="panel">
-          <div class="panel-head"><div><div class="panel-title">Issue per Cabang</div><div class="panel-sub">Cabang dengan jumlah laporan terbanyak</div></div><button class="btn btn-sm" id="go-monitoring">Lihat semua →</button></div>
-          <div class="panel-body"><div class="branch-list" id="branch-summary"></div></div>
+        <div class="dashboard-grid" style="margin-bottom:0">
+          <div class="panel">
+            <div class="panel-head">
+              <div><div class="panel-title">Chart Servis Cabang per Bulan</div><div class="panel-sub" id="branch-unit-sub">Jumlah unit unik (Nomor Polisi) yang diservis per bulan</div></div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="mini-badge" id="branch-unit-total">0 unit</span>
+                <select id="branch-unit-month" class="field" style="min-width:155px;padding:6px 10px;font-size:12px" aria-label="Pilih bulan servis cabang"></select>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="vchart-top" id="branch-unit-top" style="display:none"></div>
+              <div class="vchart-wrap" id="branch-unit-chart"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Issue per Cabang</div><div class="panel-sub">Cabang dengan jumlah laporan terbanyak</div></div><button class="btn btn-sm" id="go-monitoring">Lihat semua →</button></div>
+            <div class="panel-body"><div class="branch-list" id="branch-summary"></div></div>
+          </div>
         </div>
       </section>
 
@@ -1134,6 +1161,125 @@ function renderDashboard() {
   document.getElementById("branch-summary").innerHTML = branchRows.length
     ? branchRows.map(([b, n]) => `<div class="branch-item"><strong>${escapeHTML(b)}</strong><span class="mini-badge">${n} issue</span></div>`).join("")
     : `<div class="empty">Belum ada data cabang.</div>`;
+
+  renderBranchUnitChart();
+}
+
+function formatMonthLabelId(ym) {
+  if (ym === "ALL") return "Semua Bulan";
+  const m = String(ym || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym || "—";
+  const dt = new Date(Number(m[1]), Number(m[2]) - 1, 1, 12, 0, 0);
+  return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(dt);
+}
+
+function computeBranchUnitMonthlyStats(selectedMonth) {
+  const active = state.items.filter(x => x.issue);
+  const monthSet = new Set();
+  active.forEach(x => {
+    const ym = String(x.reportDate || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) monthSet.add(ym);
+  });
+  const months = [...monthSet].sort((a, b) => b.localeCompare(a));
+
+  const targetMonth = (selectedMonth && (selectedMonth === "ALL" || monthSet.has(selectedMonth)))
+    ? selectedMonth
+    : (months[0] || "ALL");
+
+  const map = new Map();
+  const totalUnitKeys = new Set();
+  let totalIssues = 0;
+
+  active.forEach(x => {
+    const ym = String(x.reportDate || "").slice(0, 7);
+    if (targetMonth !== "ALL" && ym !== targetMonth) return;
+
+    const branch = String(x.branch || "Tidak diisi").trim() || "Tidak diisi";
+    const rawPlate = String(x.plate || "").trim();
+    const normPlate = rawPlate ? rawPlate.toUpperCase().replace(/\s+/g, " ") : `ID:${x.id}`;
+    // Pada mode per bulan: unit unik berdasarkan Nopol; pada mode Semua Bulan: unit unik per bulan-cabang
+    const unitKey = targetMonth === "ALL" ? `${ym || "NO_DATE"}|${normPlate}` : normPlate;
+
+    if (!map.has(branch)) {
+      map.set(branch, { branch, units: new Set(), displayPlates: new Set(), issueCount: 0 });
+    }
+    const entry = map.get(branch);
+    entry.units.add(unitKey);
+    if (rawPlate) entry.displayPlates.add(rawPlate);
+    entry.issueCount++;
+
+    totalUnitKeys.add(`${branch}|${unitKey}`);
+    totalIssues++;
+  });
+
+  const rows = [...map.values()]
+    .map(e => ({
+      branch: e.branch,
+      unitCount: e.units.size,
+      issueCount: e.issueCount,
+      plates: [...e.displayPlates].sort()
+    }))
+    .sort((a, b) => b.unitCount - a.unitCount || b.issueCount - a.issueCount || a.branch.localeCompare(b.branch));
+
+  return {
+    months,
+    selectedMonth: targetMonth,
+    totalUnits: totalUnitKeys.size,
+    totalIssues,
+    rows
+  };
+}
+
+function renderBranchUnitChart() {
+  const monthEl = document.getElementById("branch-unit-month");
+  const chartEl = document.getElementById("branch-unit-chart");
+  const topEl = document.getElementById("branch-unit-top");
+  const totalBadge = document.getElementById("branch-unit-total");
+  const subEl = document.getElementById("branch-unit-sub");
+  if (!monthEl || !chartEl) return;
+
+  const prevVal = monthEl.value || "";
+  const stats = computeBranchUnitMonthlyStats(prevVal);
+
+  const monthOptions = stats.months.map(ym => `<option value="${ym}">${escapeHTML(formatMonthLabelId(ym))}</option>`).join("")
+    + `<option value="ALL">Semua Bulan (Per Bulan)</option>`;
+  monthEl.innerHTML = monthOptions;
+  monthEl.value = stats.selectedMonth;
+
+  if (totalBadge) totalBadge.textContent = `${stats.totalUnits} unit`;
+  if (subEl) {
+    subEl.textContent = stats.selectedMonth === "ALL"
+      ? "Akumulasi unit unik yang diservis per bulan di tiap cabang"
+      : `Unit unik (Nopol) yang diservis bulan ${formatMonthLabelId(stats.selectedMonth)}`;
+  }
+
+  if (!stats.rows.length) {
+    if (topEl) topEl.style.display = "none";
+    chartEl.innerHTML = `<div class="empty">Belum ada data servis unit pada periode ini.</div>`;
+    return;
+  }
+
+  const top = stats.rows[0];
+  if (topEl) {
+    topEl.style.display = "flex";
+    topEl.innerHTML = `<span class="vchart-highlight">★ Terbanyak: ${escapeHTML(top.branch)} (${top.unitCount} unit · ${top.issueCount} issue)</span><span class="panel-sub">${stats.rows.length} cabang aktif · ${stats.totalIssues} total issue</span>`;
+  }
+
+  const maxUnits = Math.max(1, ...stats.rows.map(r => r.unitCount));
+  chartEl.innerHTML = `<div class="vchart-plot">${stats.rows.map((r, idx) => {
+    const barPx = Math.max(12, Math.round((r.unitCount / maxUnits) * 135));
+    const platesText = r.plates.length ? r.plates.join(", ") : "-";
+    const tip = `${r.branch}\nUnit diservis: ${r.unitCount} unit (${platesText})\nTotal laporan: ${r.issueCount} issue`;
+    return `<div class="vchart-col" title="${escapeHTML(tip)}">
+      <div class="vchart-val">${r.unitCount} unit</div>
+      <div class="vchart-subval">${r.issueCount} issue</div>
+      <div class="vchart-bar-slot">
+        <div class="vchart-bar${idx === 0 ? " is-top" : ""}" style="height:${barPx}px"></div>
+      </div>
+      <div class="vchart-lbl">${escapeHTML(r.branch)}</div>
+      <div class="vchart-plates">${escapeHTML(platesText)}</div>
+    </div>`;
+  }).join("")}</div>`;
 }
 
 function timelineSourceItems() {
@@ -2857,6 +3003,7 @@ function restoreJSON(file) {
 document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => goPage(b.dataset.page)));
 ["top-add", "dash-add", "list-add"].forEach(id => document.getElementById(id).addEventListener("click", () => openEditor()));
 document.getElementById("go-monitoring").addEventListener("click", () => goPage("monitoring"));
+document.getElementById("branch-unit-month").addEventListener("change", renderBranchUnitChart);
 document.getElementById("issue-go-monitoring").addEventListener("click", () => goPage("monitoring"));
 document.getElementById("issue-go-monitoring-2").addEventListener("click", () => goPage("monitoring"));
 document.getElementById("page-issue-form").addEventListener("submit", savePageIssue);
