@@ -455,7 +455,7 @@ tbody tr:hover{background:#fbfdfd}
         <div class="welcome"><div><h1>Panduan Penggunaan</h1><p>Petunjuk pengelolaan data monitoring perbaikan motor box terhubung Google Sheets &amp; Drive.</p></div></div>
         <div class="guide-grid">
           <div class="guide-card"><div class="guide-num">01</div><h3>Input &amp; sinkronisasi sheet</h3><p>Tambahkan cabang, nomor polisi, uraian kerusakan, bukti foto, action plan, tanggal laporan, dan SLA dalam hari kerja. Data tersimpan langsung ke Google Sheets.</p></div>
-          <div class="guide-card"><div class="guide-num">02</div><h3>Perhitungan target otomatis</h3><p>Target penyelesaian dihitung dari tanggal laporan ditambah SLA. Sabtu, Minggu, dan tanggal pada menu Hari Libur tidak dihitung.</p></div>
+          <div class="guide-card"><div class="guide-num">02</div><h3>Perhitungan target otomatis</h3><p>Target penyelesaian dihitung dari tanggal laporan ditambah SLA. Hari Minggu dan tanggal pada menu Hari Libur tidak dihitung (Sabtu dihitung hari kerja).</p></div>
           <div class="guide-card"><div class="guide-num">03</div><h3>Pembaruan progres</h3><p>Ubah status sesuai kondisi penanganan. Pilih Done dan masukkan tanggal aktual ketika perbaikan benar-benar selesai.</p></div>
           <div class="guide-card"><div class="guide-num">04</div><h3>Dokumentasi foto ke Drive</h3><p>Foto yang diunggah otomatis dikompresi, disimpan ke Google Drive, dan hanya link Google Drive-nya yang ditulis ke sel Google Sheets agar sheet tetap ringan.</p></div>
           <div class="guide-card"><div class="guide-num">05</div><h3>Evaluasi SLA</h3><p>Tepat Waktu berarti tanggal aktual sama dengan atau sebelum target. Terlambat berarti melewati target. Issue terbuka yang melewati target ditandai Lewat Target.</p></div>
@@ -939,14 +939,16 @@ function addWorkingDays(startISO, days) {
     d.setDate(d.getDate() + 1);
     guard++;
     const weekday = d.getDay();
-    if (weekday !== 0 && weekday !== 6 && !off.has(isoDate(d))) count++;
+    if (weekday !== 0 && !off.has(isoDate(d))) count++;
   }
   return isoDate(d);
 }
 
 function targetDate(item) {
+  const calc = item ? addWorkingDays(item.reportDate, item.sla) : "";
+  if (calc) return calc;
   if (item && item.targetDate && parseDate(item.targetDate)) return item.targetDate;
-  return addWorkingDays(item.reportDate, item.sla);
+  return "";
 }
 
 function timeliness(item) {
@@ -1283,7 +1285,7 @@ function buildTimelineWindow(rows, today) {
       dayNum: String(cur.getDate()).padStart(2, "0"),
       dayShort: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][wd],
       monthKey: `${monthNames[cur.getMonth()]} ${cur.getFullYear()}`,
-      isWeekend: wd === 0 || wd === 6,
+      isWeekend: wd === 0,
       isHoliday: holidaySet.has(iso),
       isToday: iso === today
     });
