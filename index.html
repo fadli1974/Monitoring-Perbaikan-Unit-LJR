@@ -2538,7 +2538,7 @@ function exportTimelinePNG() {
   ctx.textAlign = "left";
   ctx.fillStyle = "#102b36";
   ctx.font = `800 17px ${fontStack}`;
-  ctx.fillText("Timeline Perbaikan Motor Box", 66, 25);
+  ctx.fillText("Timeline Perbaikan Unit LJR", 66, 25);
   ctx.fillStyle = "#6d8087";
   ctx.font = `500 11px ${fontStack}`;
   ctx.fillText(`Rentang: ${formatDate(firstIso)} - ${formatDate(lastIso)} (${totalDays} hari)  |  Total: ${rows.length} issue  |  Diekspor: ${formatDate(today)}`, 66, 44);
@@ -2781,7 +2781,7 @@ function exportTimelinePNG() {
   ctx.fillStyle = "#91a0a5";
   ctx.font = `500 10px ${fontStack}`;
   ctx.textAlign = "center";
-  ctx.fillText("Lestari Jaya Raya · Fleet Maintenance Control · Monitoring Perbaikan Motor Box", width / 2, height - footH / 2);
+  ctx.fillText("Lestari Jaya Raya · Fleet Maintenance Control · Timeline Perbaikan Unit LJR", width / 2, height - footH / 2);
 
   const fileName = `Timeline_Perbaikan_${todayISO()}.png`;
   const triggerDataUrlDownload = () => {
