@@ -90,6 +90,7 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .mini-badge{background:#eef5f5;color:#47626a;padding:3px 8px;border-radius:30px;font-size:11px;font-weight:800}
 .vchart-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .vchart-highlight{display:inline-flex;align-items:center;gap:6px;background:var(--teal2);color:var(--teal);padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800}
+.vchart-highlight.is-cost{background:var(--amber-bg);color:var(--amber)}
 .vchart-wrap{overflow-x:auto;padding-bottom:4px}
 .vchart-plot{position:relative;display:flex;align-items:flex-end;gap:12px;min-height:220px;padding:24px 10px 8px;border-bottom:1.5px solid #dce6e8;background:repeating-linear-gradient(to top,transparent,transparent 43px,#f1f5f6 44px)}
 .vchart-col{flex:1 1 0;min-width:74px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -98,6 +99,9 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none!important}
 .vchart-bar-slot{width:100%;height:145px;display:flex;align-items:flex-end;justify-content:center}
 .vchart-bar{width:min(44px,82%);border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,#2fb5a8,#137e76);box-shadow:0 4px 10px #0f8b8222;transition:height .25s ease}
 .vchart-bar.is-top{background:linear-gradient(180deg,#0f8b82,#0b5e63);box-shadow:0 6px 14px #0f8b8233}
+.vchart-bar.is-cost{background:linear-gradient(180deg,#e59a24,#b56c08);box-shadow:0 4px 10px #b56c0822}
+.vchart-bar.is-cost.is-top{background:linear-gradient(180deg,#d97706,#92400e);box-shadow:0 6px 14px #b56c0833}
+.vchart-bar.is-zero{background:#d7e2e4;box-shadow:none}
 .vchart-lbl{font-size:11px;font-weight:750;color:var(--ink);text-align:center;line-height:1.25;max-width:105px;overflow-wrap:anywhere}
 .vchart-plates{font-size:9.5px;color:var(--muted);text-align:center;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .section{display:none}.section.active{display:block}
@@ -312,7 +316,7 @@ tbody tr:hover{background:#fbfdfd}
       <div class="top-actions">
         <button class="btn btn-ghost" id="auth-btn" title="Login Atasan untuk aksi Edit &amp; Hapus">🔐 <span class="desktop-label">Login Atasan</span></button>
         <button class="btn btn-ghost" id="sync-btn" title="Muat ulang data dari Google Sheets">↻ <span class="desktop-label">Sinkronkan</span></button>
-        <button class="btn btn-ghost" id="export-btn" title="Unduh data CSV">↓ <span class="desktop-label">Ekspor</span></button>
+        <button class="btn btn-ghost" id="export-btn" title="Unduh gambar PNG Dashboard Monitoring">↓ <span class="desktop-label">Ekspor</span></button>
         <button class="btn btn-primary" id="top-add" hidden>＋ <span class="desktop-label">Tambah Issue</span></button>
       </div>
     </header>
@@ -339,7 +343,7 @@ tbody tr:hover{background:#fbfdfd}
             <div class="panel-body"><div class="sla-list" id="sla-summary"></div></div>
           </div>
         </div>
-        <div class="dashboard-grid" style="margin-bottom:0">
+        <div class="dashboard-grid">
           <div class="panel">
             <div class="panel-head">
               <div><div class="panel-title">Chart Servis Cabang per Bulan</div><div class="panel-sub" id="branch-unit-sub">Jumlah unit unik (Nomor Polisi) yang diservis per bulan</div></div>
@@ -356,6 +360,19 @@ tbody tr:hover{background:#fbfdfd}
           <div class="panel">
             <div class="panel-head"><div><div class="panel-title">Issue per Cabang</div><div class="panel-sub">Cabang dengan jumlah laporan terbanyak</div></div><button class="btn btn-sm" id="go-monitoring">Lihat semua →</button></div>
             <div class="panel-body"><div class="branch-list" id="branch-summary"></div></div>
+          </div>
+        </div>
+        <div class="panel" id="branch-cost-panel">
+          <div class="panel-head">
+            <div><div class="panel-title">Chart Biaya Perbaikan per Bulan per Cabang</div><div class="panel-sub" id="branch-cost-sub">Total biaya servise perbaikan unit per cabang pada bulan terpilih</div></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="mini-badge" id="branch-cost-total">Rp 0</span>
+              <select id="branch-cost-month" class="field" style="min-width:155px;padding:6px 10px;font-size:12px" aria-label="Pilih bulan biaya perbaikan cabang"></select>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="vchart-top" id="branch-cost-top" style="display:none"></div>
+            <div class="vchart-wrap" id="branch-cost-chart"></div>
           </div>
         </div>
       </section>
@@ -1102,7 +1119,9 @@ function goPage(page) {
   document.getElementById("crumb-current").textContent = titles[page];
   const expBtn = document.getElementById("export-btn");
   if (expBtn) {
-    expBtn.title = page === "timeline" ? "Unduh gambar PNG Timeline Perbaikan" : "Unduh data CSV";
+    expBtn.title = page === "timeline"
+      ? "Unduh gambar PNG Timeline Perbaikan"
+      : (page === "dashboard" ? "Unduh gambar PNG Dashboard Monitoring" : "Unduh data CSV");
   }
   if (page === "dashboard") renderDashboard();
   if (page === "issue") renderIssuePage(false);
@@ -1163,6 +1182,7 @@ function renderDashboard() {
     : `<div class="empty">Belum ada data cabang.</div>`;
 
   renderBranchUnitChart();
+  renderBranchCostChart();
 }
 
 function formatMonthLabelId(ym) {
@@ -1173,11 +1193,28 @@ function formatMonthLabelId(ym) {
   return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(dt);
 }
 
-function computeBranchUnitMonthlyStats(selectedMonth) {
+function parseNumericCost(val) {
+  if (val === "" || val === null || val === undefined) return 0;
+  if (typeof val === "number") return isFinite(val) && val > 0 ? val : 0;
+  const cleaned = String(val).replace(/[^\d.-]/g, "");
+  const n = Number(cleaned);
+  return cleaned && !isNaN(n) && isFinite(n) && n > 0 ? n : 0;
+}
+
+function formatRupiahCompact(val) {
+  const n = Number(val) || 0;
+  if (n >= 1000000) {
+    const jt = (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 2).replace(/\.?0+$/, "").replace(".", ",");
+    return `Rp ${jt} jt`;
+  }
+  return `Rp ${new Intl.NumberFormat("id-ID").format(Math.round(n))}`;
+}
+
+function computeBranchMonthlyStats(selectedMonth, sortBy = "unit") {
   const active = state.items.filter(x => x.issue);
   const monthSet = new Set();
   active.forEach(x => {
-    const ym = String(x.reportDate || "").slice(0, 7);
+    const ym = String(x.reportDate || x.actualDate || "").slice(0, 7);
     if (/^\d{4}-\d{2}$/.test(ym)) monthSet.add(ym);
   });
   const months = [...monthSet].sort((a, b) => b.localeCompare(a));
@@ -1189,9 +1226,10 @@ function computeBranchUnitMonthlyStats(selectedMonth) {
   const map = new Map();
   const totalUnitKeys = new Set();
   let totalIssues = 0;
+  let totalCost = 0;
 
   active.forEach(x => {
-    const ym = String(x.reportDate || "").slice(0, 7);
+    const ym = String(x.reportDate || x.actualDate || "").slice(0, 7);
     if (targetMonth !== "ALL" && ym !== targetMonth) return;
 
     const branch = String(x.branch || "Tidak diisi").trim() || "Tidak diisi";
@@ -1199,17 +1237,21 @@ function computeBranchUnitMonthlyStats(selectedMonth) {
     const normPlate = rawPlate ? rawPlate.toUpperCase().replace(/\s+/g, " ") : `ID:${x.id}`;
     // Pada mode per bulan: unit unik berdasarkan Nopol; pada mode Semua Bulan: unit unik per bulan-cabang
     const unitKey = targetMonth === "ALL" ? `${ym || "NO_DATE"}|${normPlate}` : normPlate;
+    const cost = parseNumericCost(x.serviceCost);
 
     if (!map.has(branch)) {
-      map.set(branch, { branch, units: new Set(), displayPlates: new Set(), issueCount: 0 });
+      map.set(branch, { branch, units: new Set(), displayPlates: new Set(), issueCount: 0, totalCost: 0, costIssueCount: 0 });
     }
     const entry = map.get(branch);
     entry.units.add(unitKey);
     if (rawPlate) entry.displayPlates.add(rawPlate);
     entry.issueCount++;
+    entry.totalCost += cost;
+    if (cost > 0) entry.costIssueCount++;
 
     totalUnitKeys.add(`${branch}|${unitKey}`);
     totalIssues++;
+    totalCost += cost;
   });
 
   const rows = [...map.values()]
@@ -1217,69 +1259,122 @@ function computeBranchUnitMonthlyStats(selectedMonth) {
       branch: e.branch,
       unitCount: e.units.size,
       issueCount: e.issueCount,
+      totalCost: e.totalCost,
+      costIssueCount: e.costIssueCount,
       plates: [...e.displayPlates].sort()
     }))
-    .sort((a, b) => b.unitCount - a.unitCount || b.issueCount - a.issueCount || a.branch.localeCompare(b.branch));
+    .sort((a, b) => sortBy === "cost"
+      ? (b.totalCost - a.totalCost || b.unitCount - a.unitCount || b.issueCount - a.issueCount || a.branch.localeCompare(b.branch))
+      : (b.unitCount - a.unitCount || b.issueCount - a.issueCount || b.totalCost - a.totalCost || a.branch.localeCompare(b.branch)));
 
   return {
     months,
     selectedMonth: targetMonth,
     totalUnits: totalUnitKeys.size,
     totalIssues,
+    totalCost,
     rows
   };
 }
 
-function renderBranchUnitChart() {
-  const monthEl = document.getElementById("branch-unit-month");
-  const chartEl = document.getElementById("branch-unit-chart");
-  const topEl = document.getElementById("branch-unit-top");
-  const totalBadge = document.getElementById("branch-unit-total");
-  const subEl = document.getElementById("branch-unit-sub");
+function computeBranchUnitMonthlyStats(selectedMonth) {
+  return computeBranchMonthlyStats(selectedMonth, "unit");
+}
+
+function computeBranchCostMonthlyStats(selectedMonth) {
+  return computeBranchMonthlyStats(selectedMonth, "cost");
+}
+
+function renderMonthlyBranchBarChart({ monthElId, chartElId, topElId, totalBadgeId, subElId, mode }) {
+  const monthEl = document.getElementById(monthElId);
+  const chartEl = document.getElementById(chartElId);
+  const topEl = document.getElementById(topElId);
+  const totalBadge = document.getElementById(totalBadgeId);
+  const subEl = document.getElementById(subElId);
   if (!monthEl || !chartEl) return;
 
+  const isCost = mode === "cost";
   const prevVal = monthEl.value || "";
-  const stats = computeBranchUnitMonthlyStats(prevVal);
+  const stats = isCost ? computeBranchCostMonthlyStats(prevVal) : computeBranchUnitMonthlyStats(prevVal);
 
   const monthOptions = stats.months.map(ym => `<option value="${ym}">${escapeHTML(formatMonthLabelId(ym))}</option>`).join("")
     + `<option value="ALL">Semua Bulan (Per Bulan)</option>`;
   monthEl.innerHTML = monthOptions;
   monthEl.value = stats.selectedMonth;
 
-  if (totalBadge) totalBadge.textContent = `${stats.totalUnits} unit`;
+  if (totalBadge) {
+    totalBadge.textContent = isCost ? formatRupiahCompact(stats.totalCost) : `${stats.totalUnits} unit`;
+    if (isCost) totalBadge.title = formatRupiah(stats.totalCost);
+  }
   if (subEl) {
-    subEl.textContent = stats.selectedMonth === "ALL"
-      ? "Akumulasi unit unik yang diservis per bulan di tiap cabang"
-      : `Unit unik (Nopol) yang diservis bulan ${formatMonthLabelId(stats.selectedMonth)}`;
+    if (isCost) {
+      subEl.textContent = stats.selectedMonth === "ALL"
+        ? "Akumulasi biaya servise perbaikan unit per cabang di semua bulan"
+        : `Total biaya servise perbaikan per cabang bulan ${formatMonthLabelId(stats.selectedMonth)}`;
+    } else {
+      subEl.textContent = stats.selectedMonth === "ALL"
+        ? "Akumulasi unit unik yang diservis per bulan di tiap cabang"
+        : `Unit unik (Nopol) yang diservis bulan ${formatMonthLabelId(stats.selectedMonth)}`;
+    }
   }
 
-  if (!stats.rows.length) {
+  if (!stats.rows.length || (isCost && stats.totalCost <= 0)) {
     if (topEl) topEl.style.display = "none";
-    chartEl.innerHTML = `<div class="empty">Belum ada data servis unit pada periode ini.</div>`;
+    chartEl.innerHTML = `<div class="empty">${isCost ? "Belum ada data biaya servise pada periode ini." : "Belum ada data servis unit pada periode ini."}</div>`;
     return;
   }
 
   const top = stats.rows[0];
   if (topEl) {
     topEl.style.display = "flex";
-    topEl.innerHTML = `<span class="vchart-highlight">★ Terbanyak: ${escapeHTML(top.branch)} (${top.unitCount} unit · ${top.issueCount} issue)</span><span class="panel-sub">${stats.rows.length} cabang aktif · ${stats.totalIssues} total issue</span>`;
+    topEl.innerHTML = isCost
+      ? `<span class="vchart-highlight is-cost">★ Tertinggi: ${escapeHTML(top.branch)} (${escapeHTML(formatRupiah(top.totalCost))} · ${top.unitCount} unit)</span><span class="panel-sub">${stats.rows.length} cabang · Total: ${escapeHTML(formatRupiah(stats.totalCost))}</span>`
+      : `<span class="vchart-highlight">★ Terbanyak: ${escapeHTML(top.branch)} (${top.unitCount} unit · ${top.issueCount} issue)</span><span class="panel-sub">${stats.rows.length} cabang aktif · ${stats.totalIssues} total issue</span>`;
   }
 
-  const maxUnits = Math.max(1, ...stats.rows.map(r => r.unitCount));
+  const maxVal = Math.max(1, ...stats.rows.map(r => isCost ? r.totalCost : r.unitCount));
   chartEl.innerHTML = `<div class="vchart-plot">${stats.rows.map((r, idx) => {
-    const barPx = Math.max(12, Math.round((r.unitCount / maxUnits) * 135));
+    const val = isCost ? r.totalCost : r.unitCount;
+    const barPx = val > 0 ? Math.max(12, Math.round((val / maxVal) * 135)) : 4;
     const platesText = r.plates.length ? r.plates.join(", ") : "-";
-    const tip = `${r.branch}\nUnit diservis: ${r.unitCount} unit (${platesText})\nTotal laporan: ${r.issueCount} issue`;
+    const barClasses = ["vchart-bar", isCost ? "is-cost" : "", idx === 0 && val > 0 ? "is-top" : "", val <= 0 ? "is-zero" : ""].filter(Boolean).join(" ");
+    const tip = isCost
+      ? `${r.branch}\nTotal Biaya Servise: ${formatRupiah(r.totalCost)}\nUnit diservis: ${r.unitCount} unit (${r.issueCount} issue)`
+      : `${r.branch}\nUnit diservis: ${r.unitCount} unit (${platesText})\nTotal laporan: ${r.issueCount} issue`;
+    const mainValLabel = isCost ? formatRupiahCompact(r.totalCost) : `${r.unitCount} unit`;
+    const subValLabel = isCost ? `${r.unitCount} unit · ${r.issueCount} issue` : `${r.issueCount} issue`;
     return `<div class="vchart-col" title="${escapeHTML(tip)}">
-      <div class="vchart-val">${r.unitCount} unit</div>
-      <div class="vchart-subval">${r.issueCount} issue</div>
+      <div class="vchart-val">${escapeHTML(mainValLabel)}</div>
+      <div class="vchart-subval">${escapeHTML(subValLabel)}</div>
       <div class="vchart-bar-slot">
-        <div class="vchart-bar${idx === 0 ? " is-top" : ""}" style="height:${barPx}px"></div>
+        <div class="${barClasses}" style="height:${barPx}px"></div>
       </div>
       <div class="vchart-lbl">${escapeHTML(r.branch)}</div>
       <div class="vchart-plates">${escapeHTML(platesText)}</div>
     </div>`;
   }).join("")}</div>`;
+}
+
+function renderBranchUnitChart() {
+  renderMonthlyBranchBarChart({
+    monthElId: "branch-unit-month",
+    chartElId: "branch-unit-chart",
+    topElId: "branch-unit-top",
+    totalBadgeId: "branch-unit-total",
+    subElId: "branch-unit-sub",
+    mode: "unit"
+  });
+}
+
+function renderBranchCostChart() {
+  renderMonthlyBranchBarChart({
+    monthElId: "branch-cost-month",
+    chartElId: "branch-cost-chart",
+    topElId: "branch-cost-top",
+    totalBadgeId: "branch-cost-total",
+    subElId: "branch-cost-sub",
+    mode: "cost"
+  });
 }
 
 function timelineSourceItems() {
@@ -2930,13 +3025,17 @@ function exportTimelinePNG() {
   ctx.fillText("Lestari Jaya Raya · Fleet Maintenance Control · Timeline Perbaikan Unit LJR", width / 2, height - footH / 2);
 
   const fileName = `Timeline_Perbaikan_${todayISO()}.png`;
+  downloadCanvasPng(canvas, fileName, "Gambar PNG Timeline Perbaikan berhasil diunduh.");
+}
+
+function downloadCanvasPng(canvas, fileName, toastMsg) {
   const triggerDataUrlDownload = () => {
     const dataUrl = canvas.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = dataUrl;
     a.download = fileName;
     a.click();
-    toast("Gambar PNG Timeline Perbaikan berhasil diunduh.");
+    toast(toastMsg);
   };
 
   if (typeof canvas.toBlob === "function") {
@@ -2951,16 +3050,446 @@ function exportTimelinePNG() {
       a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
-      toast("Gambar PNG Timeline Perbaikan berhasil diunduh.");
+      toast(toastMsg);
     }, "image/png");
   } else {
     triggerDataUrlDownload();
   }
 }
 
+function canvasDrawMonthlyBarChart(ctx, { x, y, w, h, title, subtitle, badgeText, highlightText, rows, mode, fontStack }) {
+  const isCost = mode === "cost";
+  canvasRoundRectPath(ctx, x, y, w, h, 16);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#e4ecee";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const headH = 56;
+  ctx.beginPath();
+  ctx.moveTo(x, y + headH);
+  ctx.lineTo(x + w, y + headH);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 14px ${fontStack}`;
+  ctx.fillText(canvasTruncateText(ctx, title, w - 160), x + 18, y + 21);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  ctx.fillText(canvasTruncateText(ctx, subtitle, w - 160), x + 18, y + 40);
+
+  if (badgeText) {
+    ctx.font = `800 11px ${fontStack}`;
+    const bw = ctx.measureText(badgeText).width + 18;
+    canvasRoundRectPath(ctx, x + w - bw - 18, y + 16, bw, 24, 12);
+    ctx.fillStyle = "#eef5f5";
+    ctx.fill();
+    ctx.fillStyle = "#47626a";
+    ctx.textAlign = "center";
+    ctx.fillText(badgeText, x + w - 18 - bw / 2, y + 28);
+  }
+
+  let bodyY = y + headH + 14;
+  if (highlightText) {
+    ctx.font = `700 11px ${fontStack}`;
+    const hw = Math.min(w - 36, ctx.measureText(highlightText).width + 20);
+    canvasRoundRectPath(ctx, x + 18, bodyY, hw, 24, 12);
+    ctx.fillStyle = isCost ? "#fff4dc" : "#dff4ef";
+    ctx.fill();
+    ctx.fillStyle = isCost ? "#a96b0b" : "#0f8b82";
+    ctx.textAlign = "left";
+    ctx.fillText(canvasTruncateText(ctx, highlightText, hw - 16), x + 28, bodyY + 12);
+    bodyY += 34;
+  }
+
+  if (!rows.length || (isCost && rows.every(r => r.totalCost <= 0))) {
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `600 12px ${fontStack}`;
+    ctx.textAlign = "center";
+    ctx.fillText(isCost ? "Belum ada data biaya servise pada periode ini." : "Belum ada data servis unit pada periode ini.", x + w / 2, y + h / 2 + 24);
+    return;
+  }
+
+  const padX = 18;
+  const plotW = w - padX * 2;
+  const plotBottom = y + h - 46;
+  const plotTop = bodyY + 34;
+  const maxBarH = Math.max(40, plotBottom - plotTop);
+
+  // Garis grid horizontal
+  ctx.strokeStyle = "#f1f5f6";
+  ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75, 1].forEach(ratio => {
+    const gy = plotBottom - ratio * maxBarH;
+    ctx.beginPath();
+    ctx.moveTo(x + padX, gy);
+    ctx.lineTo(x + w - padX, gy);
+    ctx.stroke();
+  });
+  ctx.strokeStyle = "#dce6e8";
+  ctx.beginPath();
+  ctx.moveTo(x + padX, plotBottom);
+  ctx.lineTo(x + w - padX, plotBottom);
+  ctx.stroke();
+
+  const maxVal = Math.max(1, ...rows.map(r => isCost ? r.totalCost : r.unitCount));
+  const colW = plotW / rows.length;
+  const barW = Math.min(44, Math.max(20, colW * 0.48));
+
+  rows.forEach((r, idx) => {
+    const cx = x + padX + (idx + 0.5) * colW;
+    const val = isCost ? r.totalCost : r.unitCount;
+    const barH = val > 0 ? Math.max(10, Math.round((val / maxVal) * maxBarH)) : 4;
+    const bx = cx - barW / 2;
+    const by = plotBottom - barH;
+
+    canvasRoundRectPath(ctx, bx, by, barW, barH, 6);
+    if (val <= 0) {
+      ctx.fillStyle = "#d7e2e4";
+    } else if (isCost) {
+      ctx.fillStyle = idx === 0 ? "#b56c08" : "#e59a24";
+    } else {
+      ctx.fillStyle = idx === 0 ? "#0b5e63" : "#2fb5a8";
+    }
+    ctx.fill();
+
+    const mainVal = isCost ? formatRupiahCompact(r.totalCost) : `${r.unitCount} unit`;
+    const subVal = isCost ? `${r.unitCount}u · ${r.issueCount}i` : `${r.issueCount} issue`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#102b36";
+    ctx.font = `800 11px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, mainVal, colW - 6), cx, by - 21);
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `600 9.5px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, subVal, colW - 6), cx, by - 9);
+
+    ctx.fillStyle = "#18323b";
+    ctx.font = `700 10.5px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, r.branch, colW - 8), cx, plotBottom + 15);
+    const platesStr = r.plates.length ? r.plates.join(", ") : "-";
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `500 9px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, platesStr, colW - 8), cx, plotBottom + 30);
+  });
+}
+
+function exportDashboardPNG() {
+  const c = counts();
+  const statuses = allStatuses();
+  const statusCounts = statuses.map(s => ({ name: s, count: state.items.filter(x => x.issue && x.status === s).length }));
+  const slaItems = [
+    ["Tepat Waktu", state.items.filter(x => timeliness(x) === "Tepat Waktu").length, "#17845b"],
+    ["Terlambat", state.items.filter(x => timeliness(x) === "Terlambat").length, "#b74444"],
+    ["Lewat Target", state.items.filter(x => timeliness(x) === "Lewat Target").length, "#d16b55"],
+    ["Belum Selesai", state.items.filter(x => timeliness(x) === "Belum Selesai").length, "#2b6cb0"],
+    ["Target belum diatur", state.items.filter(x => timeliness(x) === "Target belum diatur").length, "#a96b0b"]
+  ];
+
+  const branchIssueMap = {};
+  state.items.filter(x => x.issue).forEach(x => {
+    const b = x.branch || "Tidak diisi";
+    branchIssueMap[b] = (branchIssueMap[b] || 0) + 1;
+  });
+  const branchIssueRows = Object.entries(branchIssueMap).sort((a, b) => b[1] - a[1]).slice(0, 7);
+
+  const unitMonthEl = document.getElementById("branch-unit-month");
+  const costMonthEl = document.getElementById("branch-cost-month");
+  const unitStats = computeBranchUnitMonthlyStats(unitMonthEl ? unitMonthEl.value : "");
+  const costStats = computeBranchCostMonthlyStats(costMonthEl ? costMonthEl.value : "");
+
+  const fontStack = 'Inter, "Segoe UI", system-ui, Arial, sans-serif';
+  const maxBarCols = Math.max(unitStats.rows.length, costStats.rows.length, 6);
+  const width = Math.max(1220, 48 + maxBarCols * 92);
+  const pad = 24;
+  const innerW = width - pad * 2;
+  const gap = 16;
+
+  const topBannerH = 72;
+  const kpiH = 104;
+  const row2H = Math.max(255, 92 + statusCounts.length * 36);
+  const row3H = Math.max(290, 96 + Math.max(branchIssueRows.length, 1) * 32);
+  const row4H = 305;
+  const footH = 34;
+  const height = topBannerH + pad + kpiH + gap + row2H + gap + row3H + gap + row4H + footH;
+  const scale = 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Latar keseluruhan
+  ctx.fillStyle = "#f4f7f8";
+  ctx.fillRect(0, 0, width, height);
+
+  // Banner atas
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, topBannerH);
+  ctx.strokeStyle = "#e4ecee";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, topBannerH);
+  ctx.lineTo(width, topBannerH);
+  ctx.stroke();
+
+  canvasRoundRectPath(ctx, pad, 18, 36, 36, 10);
+  ctx.fillStyle = "#0f8b82";
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 13px ${fontStack}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("LJR", pad + 18, 36);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 18px ${fontStack}`;
+  ctx.fillText("Dashboard Monitoring · Fleet Maintenance Control", pad + 48, 28);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  const today = todayISO();
+  ctx.fillText(`Diekspor: ${formatDate(today)}  |  Periode Unit: ${formatMonthLabelId(unitStats.selectedMonth)}  |  Periode Biaya: ${formatMonthLabelId(costStats.selectedMonth)}`, pad + 48, 48);
+
+  const srcBadge = isRemoteConfigured() ? "Google Sheets" : "Mode Lokal";
+  ctx.font = `700 11px ${fontStack}`;
+  const sbW = ctx.measureText(srcBadge).width + 22;
+  canvasRoundRectPath(ctx, width - pad - sbW, 24, sbW, 24, 12);
+  ctx.fillStyle = "#e7f6ef";
+  ctx.fill();
+  ctx.fillStyle = "#17845b";
+  ctx.textAlign = "center";
+  ctx.fillText(srcBadge, width - pad - sbW / 2, 36);
+
+  // Row 1: 4 Kartu KPI
+  const kpiY = topBannerH + pad;
+  const kpiW = (innerW - gap * 3) / 4;
+  const kpiDefs = [
+    ["Total Issue", c.total, "Seluruh laporan kerusakan", "#eef5f5", "#102b36"],
+    ["Status Done", c.done, `${c.total ? Math.round(c.done / c.total * 100) : 0}% dari total issue`, "#e7f6ef", "#17845b"],
+    ["Belum Done", c.pending, "Issue yang masih perlu ditangani", "#fff4dc", "#a96b0b"],
+    ["Terlambat / Lewat Target", c.late, "Perlu tindak lanjut segera", "#fdecec", "#b74444"]
+  ];
+  kpiDefs.forEach(([lbl, num, foot, iconBg, iconFg], i) => {
+    const kx = pad + i * (kpiW + gap);
+    canvasRoundRectPath(ctx, kx, kpiY, kpiW, kpiH, 16);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#e4ecee";
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `700 11.5px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, lbl, kpiW - 56), kx + 16, kpiY + 24);
+
+    canvasRoundRectPath(ctx, kx + kpiW - 44, kpiY + 12, 28, 28, 9);
+    ctx.fillStyle = iconBg;
+    ctx.fill();
+    ctx.fillStyle = iconFg;
+    ctx.font = `800 12px ${fontStack}`;
+    ctx.textAlign = "center";
+    ctx.fillText(i === 1 ? "✓" : (i === 3 ? "!" : (i === 2 ? "◷" : "#")), kx + kpiW - 30, kpiY + 26);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#102b36";
+    ctx.font = `800 26px ${fontStack}`;
+    ctx.fillText(String(num), kx + 16, kpiY + 60);
+
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `500 10.5px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, foot, kpiW - 32), kx + 16, kpiY + 86);
+  });
+
+  // Row 2: Distribusi Status & Ketepatan Penyelesaian
+  const row2Y = kpiY + kpiH + gap;
+  const leftW = Math.round(innerW * 0.56);
+  const rightW = innerW - leftW - gap;
+  const rightX = pad + leftW + gap;
+
+  // Panel Distribusi Status
+  canvasRoundRectPath(ctx, pad, row2Y, leftW, row2H, 16);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#e4ecee";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pad, row2Y + 54);
+  ctx.lineTo(pad + leftW, row2Y + 54);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 14px ${fontStack}`;
+  ctx.fillText("Distribusi Status Pekerjaan", pad + 18, row2Y + 21);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  ctx.fillText("Jumlah issue berdasarkan status terakhir", pad + 18, row2Y + 39);
+
+  const stMax = Math.max(1, ...statusCounts.map(s => s.count));
+  const trackX = pad + 148;
+  const trackW = leftW - 196;
+  statusCounts.forEach((sc, idx) => {
+    const sy = row2Y + 80 + idx * 34;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#52666d";
+    ctx.font = `600 11.5px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, sc.name, 122), pad + 18, sy);
+
+    canvasRoundRectPath(ctx, trackX, sy - 4, trackW, 9, 4.5);
+    ctx.fillStyle = "#edf2f3";
+    ctx.fill();
+    if (sc.count > 0) {
+      canvasRoundRectPath(ctx, trackX, sy - 4, Math.max(10, (sc.count / stMax) * trackW), 9, 4.5);
+      ctx.fillStyle = "#0f8b82";
+      ctx.fill();
+    }
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#102b36";
+    ctx.font = `800 12px ${fontStack}`;
+    ctx.fillText(String(sc.count), pad + leftW - 18, sy);
+  });
+
+  // Panel Ketepatan Penyelesaian
+  canvasRoundRectPath(ctx, rightX, row2Y, rightW, row2H, 16);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#e4ecee";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rightX, row2Y + 54);
+  ctx.lineTo(rightX + rightW, row2Y + 54);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 14px ${fontStack}`;
+  ctx.fillText("Ketepatan Penyelesaian", rightX + 18, row2Y + 21);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  ctx.fillText("Pemantauan target dan realisasi", rightX + 18, row2Y + 39);
+
+  slaItems.forEach(([lbl, count, dotColor], idx) => {
+    const iy = row2Y + 68 + idx * 36;
+    canvasRoundRectPath(ctx, rightX + 16, iy, rightW - 32, 30, 9);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#e4ecee";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(rightX + 30, iy + 15, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = dotColor;
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#18323b";
+    ctx.font = `600 11.5px ${fontStack}`;
+    ctx.fillText(lbl, rightX + 42, iy + 15);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#102b36";
+    ctx.font = `800 14px ${fontStack}`;
+    ctx.fillText(String(count), rightX + rightW - 28, iy + 15);
+  });
+
+  // Row 3: Chart Servis Cabang (Unit) + Issue per Cabang
+  const row3Y = row2Y + row2H + gap;
+  const topUnit = unitStats.rows[0];
+  canvasDrawMonthlyBarChart(ctx, {
+    x: pad,
+    y: row3Y,
+    w: leftW,
+    h: row3H,
+    title: "Chart Servis Cabang per Bulan",
+    subtitle: `Unit unik (Nopol) bulan ${formatMonthLabelId(unitStats.selectedMonth)}`,
+    badgeText: `${unitStats.totalUnits} unit`,
+    highlightText: topUnit ? `★ Terbanyak: ${topUnit.branch} (${topUnit.unitCount} unit · ${topUnit.issueCount} issue)` : "",
+    rows: unitStats.rows,
+    mode: "unit",
+    fontStack
+  });
+
+  // Panel Issue per Cabang
+  canvasRoundRectPath(ctx, rightX, row3Y, rightW, row3H, 16);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#e4ecee";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rightX, row3Y + 56);
+  ctx.lineTo(rightX + rightW, row3Y + 56);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 14px ${fontStack}`;
+  ctx.fillText("Issue per Cabang", rightX + 18, row3Y + 21);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  ctx.fillText("Cabang dengan jumlah laporan terbanyak", rightX + 18, row3Y + 40);
+
+  if (!branchIssueRows.length) {
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `600 12px ${fontStack}`;
+    ctx.textAlign = "center";
+    ctx.fillText("Belum ada data cabang.", rightX + rightW / 2, row3Y + row3H / 2 + 20);
+  } else {
+    branchIssueRows.forEach(([b, n], idx) => {
+      const by = row3Y + 78 + idx * 30;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#102b36";
+      ctx.font = `700 12px ${fontStack}`;
+      ctx.fillText(canvasTruncateText(ctx, b, rightW - 110), rightX + 18, by);
+
+      const pillTxt = `${n} issue`;
+      ctx.font = `800 10.5px ${fontStack}`;
+      const pw = ctx.measureText(pillTxt).width + 16;
+      canvasRoundRectPath(ctx, rightX + rightW - 18 - pw, by - 10, pw, 20, 10);
+      ctx.fillStyle = "#eef5f5";
+      ctx.fill();
+      ctx.fillStyle = "#47626a";
+      ctx.textAlign = "center";
+      ctx.fillText(pillTxt, rightX + rightW - 18 - pw / 2, by);
+    });
+  }
+
+  // Row 4: Chart Biaya Perbaikan per Bulan per Cabang
+  const row4Y = row3Y + row3H + gap;
+  const topCost = costStats.rows[0];
+  canvasDrawMonthlyBarChart(ctx, {
+    x: pad,
+    y: row4Y,
+    w: innerW,
+    h: row4H,
+    title: "Chart Biaya Perbaikan per Bulan per Cabang",
+    subtitle: `Biaya servise unit per cabang bulan ${formatMonthLabelId(costStats.selectedMonth)}`,
+    badgeText: formatRupiah(costStats.totalCost),
+    highlightText: topCost && costStats.totalCost > 0 ? `★ Tertinggi: ${topCost.branch} (${formatRupiah(topCost.totalCost)} · ${topCost.unitCount} unit)` : "",
+    rows: costStats.rows,
+    mode: "cost",
+    fontStack
+  });
+
+  // Footer
+  ctx.fillStyle = "#91a0a5";
+  ctx.font = `500 10.5px ${fontStack}`;
+  ctx.textAlign = "center";
+  ctx.fillText("Lestari Jaya Raya · Fleet Maintenance Control · Dashboard Monitoring Unit LJR", width / 2, height - footH / 2);
+
+  downloadCanvasPng(canvas, `Dashboard_Monitoring_${today}.png`, "Gambar PNG Dashboard Monitoring berhasil diunduh.");
+}
+
 function handleExportClick() {
   if (currentPage === "timeline") {
     exportTimelinePNG();
+    return;
+  }
+  if (currentPage === "dashboard") {
+    exportDashboardPNG();
     return;
   }
   exportCSV();
@@ -3004,6 +3533,7 @@ document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click"
 ["top-add", "dash-add", "list-add"].forEach(id => document.getElementById(id).addEventListener("click", () => openEditor()));
 document.getElementById("go-monitoring").addEventListener("click", () => goPage("monitoring"));
 document.getElementById("branch-unit-month").addEventListener("change", renderBranchUnitChart);
+document.getElementById("branch-cost-month").addEventListener("change", renderBranchCostChart);
 document.getElementById("issue-go-monitoring").addEventListener("click", () => goPage("monitoring"));
 document.getElementById("issue-go-monitoring-2").addEventListener("click", () => goPage("monitoring"));
 document.getElementById("page-issue-form").addEventListener("submit", savePageIssue);
