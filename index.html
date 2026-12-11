@@ -132,6 +132,51 @@ tbody tr:hover{background:#fbfdfd}
 .holiday-row{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;border:1px solid var(--line);border-radius:11px}
 .holiday-row strong{font-size:12px;color:var(--navy)}
 .holiday-row span{font-size:11px;color:var(--muted)}
+.tl-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);background:#fafcfc;font-size:11px;color:var(--muted)}
+.tl-leg-item{display:inline-flex;align-items:center;gap:6px;font-weight:650}
+.tl-leg-swatch{width:14px;height:8px;border-radius:99px;display:inline-block}
+.tl-leg-today{width:2px;height:13px;background:var(--teal);display:inline-block}
+.tl-wrap{overflow:auto;position:relative}
+.tl-board{display:flex;flex-direction:column}
+.tl-row,.tl-head{display:flex;align-items:stretch;border-bottom:1px solid #edf1f2}
+.tl-head{background:#f8fafb;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}
+.tl-info,.tl-head-info{width:290px;min-width:290px;flex-shrink:0;position:sticky;left:0;z-index:3;background:white;border-right:1px solid var(--line);padding:10px 14px}
+.tl-head-info{z-index:6;background:#f8fafb;display:flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#71838a}
+.tl-row{cursor:pointer;transition:background .15s}
+.tl-row:hover{background:#f8fbfb}
+.tl-row:hover .tl-info{background:#f8fbfb}
+.tl-row-title{font-size:12px;font-weight:750;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-row-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tl-row-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.tl-track{flex:1;position:relative;min-height:64px;display:flex;align-items:center}
+.tl-head-track{flex:1;display:flex;flex-direction:column}
+.tl-months{display:flex;border-bottom:1px solid #e7eff1}
+.tl-month-cell{font-size:10px;font-weight:800;color:var(--navy);padding:5px 8px;border-right:1px solid #e7eff1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-days{display:flex}
+.tl-day-cell{flex:1 1 0;text-align:center;padding:4px 0;font-size:10px;color:#71838a;border-right:1px solid #eff4f5;line-height:1.2}
+.tl-day-cell b{display:block;font-size:11px;color:var(--navy)}
+.tl-day-cell.is-wknd{background:#f3f6f7}
+.tl-day-cell.is-hol{background:#fff4ec;color:#b45309}
+.tl-day-cell.is-today{background:#dff4ef;color:var(--teal)}
+.tl-grid-bg{position:absolute;inset:0;display:flex;pointer-events:none}
+.tl-grid-col{flex:1 1 0;border-right:1px solid #f2f5f6}
+.tl-grid-col.is-wknd{background:#f8fafb}
+.tl-grid-col.is-hol{background:#fff9f4}
+.tl-today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--teal);opacity:.75;z-index:2;pointer-events:none}
+.tl-bar{position:absolute;height:24px;border-radius:7px;display:flex;align-items:center;padding:0 8px;font-size:10px;font-weight:750;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(16,43,54,.12);z-index:2}
+.tl-bar.tone-on{background:var(--green)}
+.tl-bar.tone-process{background:var(--blue)}
+.tl-bar.tone-wait{background:#d9820b}
+.tl-bar.tone-late{background:var(--red)}
+.tl-bar.tone-neutral{background:#6d8087}
+.tl-bar.tone-target-bg{background:#d9ece4;color:#145c40;box-shadow:none;border:1px solid #a7d9c3}
+.tl-bar.tone-over-ext{background:#fde2e2;color:#a63232;border:1px dashed #d66868;box-shadow:none;z-index:1}
+.tl-bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.tl-actual-dot{position:absolute;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--green);color:white;border:2px solid white;display:grid;place-items:center;font-size:10px;font-weight:900;box-shadow:0 2px 6px rgba(0,0,0,.18);z-index:3}
+.tl-actual-dot.is-late{background:var(--red)}
+.tl-mobile-list{display:none;padding:12px;gap:10px}
+.tl-m-bar{height:8px;background:#edf2f3;border-radius:99px;overflow:hidden;margin:10px 0 8px;position:relative}
+.tl-m-fill{height:100%;border-radius:99px}
 .guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .guide-card{padding:18px;border:1px solid var(--line);border-radius:15px;background:white}
 .guide-num{width:30px;height:30px;border-radius:10px;background:var(--teal2);color:var(--teal);display:grid;place-items:center;font-weight:850;margin-bottom:12px}
@@ -195,7 +240,7 @@ tbody tr:hover{background:#fbfdfd}
 @media(max-width:1050px){.app{grid-template-columns:210px minmax(0,1fr)}.content{padding:24px 22px}.topbar{padding:0 22px}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){
  .app{display:block;padding-bottom:68px}.sidebar{position:fixed;z-index:20;top:auto;bottom:0;left:0;right:0;height:64px;padding:6px 8px;background:var(--navy);display:block}
- .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+ .brand,.nav-label,.sidebar-foot{display:none}.nav{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
  .nav button{height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:9px;border-radius:9px;text-align:center;line-height:1.15}
  .nav-ico{font-size:16px;width:auto}.nav button.active{box-shadow:inset 0 2px #54d3bd}
  .topbar{height:68px;padding:0 14px}.crumb{font-size:10px}.page-title{font-size:15px}.top-actions .btn{padding:8px 9px;font-size:11px}.desktop-label{display:none}
@@ -203,7 +248,7 @@ tbody tr:hover{background:#fbfdfd}
  .welcome .btn{width:100%}.kpi-grid{gap:9px}.kpi{padding:13px;border-radius:14px}.kpi-num{font-size:25px}.kpi-top{font-size:10px}.kpi-icon{width:29px;height:29px}
  .dashboard-grid,.holiday-grid,.guide-grid{grid-template-columns:1fr}.panel-head{padding:15px}.panel-body{padding:14px}.status-row{grid-template-columns:112px 1fr 24px;gap:8px}
  .toolbar{padding:12px;gap:7px}.search{min-width:100%;flex-basis:100%}.toolbar select{flex:1;min-width:0}
- .table-wrap{display:none}.mobile-list{display:grid}.panel{border-radius:15px}
+ .table-wrap,.tl-wrap{display:none}.mobile-list,.tl-mobile-list{display:grid}.panel{border-radius:15px}
  .form-grid,.detail-grid{grid-template-columns:1fr}.form-field.full,.detail-item.full{grid-column:auto}
  .modal-backdrop{padding:8px}.modal{border-radius:16px}.modal-body{padding:16px}.modal-head,.modal-foot{padding:15px 16px}
  .modal-foot .btn{flex:1}.row-actions .btn{flex:1}
@@ -223,6 +268,7 @@ tbody tr:hover{background:#fbfdfd}
         <button class="active" data-page="dashboard"><span class="nav-ico">▦</span>Dashboard</button>
         <button data-page="issue"><span class="nav-ico">＋</span>Issue Perbaikan</button>
         <button data-page="monitoring"><span class="nav-ico">☷</span>Monitoring</button>
+        <button data-page="timeline"><span class="nav-ico">▥</span>Timeline Perbaikan</button>
         <button data-page="holidays"><span class="nav-ico">▣</span>Hari Libur</button>
         <button data-page="guide" hidden><span class="nav-ico">ⓘ</span>Panduan</button>
       </nav>
@@ -339,6 +385,39 @@ tbody tr:hover{background:#fbfdfd}
           <div class="mobile-list" id="mobile-list"></div>
           <div class="empty" id="empty-state" style="display:none"><strong>Data tidak ditemukan</strong>Ubah kata kunci atau filter, atau tambahkan issue baru.</div>
           <div class="panel-head" style="border-top:1px solid var(--line);border-bottom:0"><div class="panel-sub" id="result-count">Menampilkan 0 issue</div><button class="btn btn-sm" id="clear-filter">Reset Filter</button></div>
+        </div>
+      </section>
+
+      <section class="section" id="page-timeline">
+        <div class="welcome">
+          <div><h1>Timeline Perbaikan</h1><p>Jadwal dan linimasa perbaikan unit dari Tanggal Laporan menuju Target SLA hingga Tanggal Aktual Selesai. Klik baris untuk melihat detail.</p></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="search"><span class="search-icon">⌕</span><input id="tl-search" class="field" type="search" placeholder="Cari cabang, nopol, kerusakan, action plan..."></div>
+            <select id="tl-filter-status" class="field"><option value="">Semua Status</option></select>
+            <select id="tl-filter-sla" class="field">
+              <option value="">Semua Ketepatan</option><option>Tepat Waktu</option><option>Terlambat</option><option>Lewat Target</option><option>Belum Selesai</option><option>Target belum diatur</option><option>Tanggal selesai belum diisi</option>
+            </select>
+            <select id="tl-filter-branch" class="field"><option value="">Semua Cabang</option></select>
+          </div>
+          <div class="tl-legend">
+            <span class="tl-leg-item"><span class="tl-leg-swatch" style="background:var(--green)"></span>Selesai Tepat Waktu</span>
+            <span class="tl-leg-item"><span class="tl-leg-swatch" style="background:var(--blue)"></span>Dalam Proses (Sesuai Target)</span>
+            <span class="tl-leg-item"><span class="tl-leg-swatch" style="background:#d9820b"></span>Menunggu / Target Belum Diatur</span>
+            <span class="tl-leg-item"><span class="tl-leg-swatch" style="background:var(--red)"></span>Terlambat / Lewat Target</span>
+            <span class="tl-leg-item"><span class="tl-leg-today"></span>Hari Ini</span>
+          </div>
+          <div class="tl-wrap"><div class="tl-board" id="tl-board"></div></div>
+          <div class="tl-mobile-list" id="tl-mobile-list"></div>
+          <div class="empty" id="tl-empty-state" style="display:none"><strong>Tidak ada timeline untuk ditampilkan</strong>Ubah filter atau pastikan issue memiliki Tanggal Laporan.</div>
+          <div class="panel-head" style="border-top:1px solid var(--line);border-bottom:0">
+            <div class="panel-sub" id="tl-result-count">Menampilkan 0 timeline</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="panel-sub" id="tl-range-label"></span>
+              <button class="btn btn-sm" id="tl-clear-filter">Reset Filter</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -751,6 +830,7 @@ function renderActivePage() {
   renderDashboard();
   if (currentPage === "issue") renderRecentIssues();
   if (currentPage === "monitoring") renderMonitoring();
+  if (currentPage === "timeline") renderTimeline();
   if (currentPage === "holidays") renderHolidays();
 }
 
@@ -972,6 +1052,7 @@ function goPage(page) {
     dashboard: "Dashboard Monitoring",
     issue: "Issue Perbaikan",
     monitoring: "Data Monitoring",
+    timeline: "Timeline Perbaikan",
     holidays: "Pengaturan Hari Libur",
     guide: "Panduan Penggunaan"
   };
@@ -980,6 +1061,7 @@ function goPage(page) {
   if (page === "dashboard") renderDashboard();
   if (page === "issue") renderIssuePage(false);
   if (page === "monitoring") renderMonitoring();
+  if (page === "timeline") renderTimeline();
   if (page === "holidays") renderHolidays();
 }
 
@@ -1035,25 +1117,35 @@ function renderDashboard() {
     : `<div class="empty">Belum ada data cabang.</div>`;
 }
 
-function filteredItems() {
-  const q = (document.getElementById("search-input")?.value || "").toLowerCase().trim();
-  const status = document.getElementById("filter-status")?.value || "";
-  const sla = document.getElementById("filter-sla")?.value || "";
-  const branch = document.getElementById("filter-branch")?.value || "";
-  return state.items.filter(x => {
-    const searchText = [x.id, x.branch, x.plate, x.unitType, x.vehicleType, x.issue, x.actionPlan].join(" ").toLowerCase();
-    return (!q || searchText.includes(q)) && (!status || x.status === status) && (!sla || timeliness(x) === sla) && (!branch || x.branch === branch);
-  }).sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
-}
-
-function renderFilterOptions() {
-  const st = document.getElementById("filter-status");
-  const br = document.getElementById("filter-branch");
+function syncFilterDropdowns(statusId, branchId) {
+  const st = document.getElementById(statusId);
+  const br = document.getElementById(branchId);
+  if (!st || !br) return;
   const oldSt = st.value, oldBr = br.value;
   st.innerHTML = '<option value="">Semua Status</option>' + allStatuses().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
   br.innerHTML = '<option value="">Semua Cabang</option>' + [...new Set(state.items.map(x => x.branch).filter(Boolean))].sort().map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("");
   st.value = oldSt;
   br.value = oldBr;
+}
+
+function filterRowsByControls(searchId, statusId, slaId, branchId) {
+  const q = (document.getElementById(searchId)?.value || "").toLowerCase().trim();
+  const status = document.getElementById(statusId)?.value || "";
+  const sla = document.getElementById(slaId)?.value || "";
+  const branch = document.getElementById(branchId)?.value || "";
+  return state.items.filter(x => {
+    const searchText = [x.id, x.branch, x.plate, x.unitType, x.vehicleType, x.issue, x.actionPlan].join(" ").toLowerCase();
+    return (!q || searchText.includes(q)) && (!status || x.status === status) && (!sla || timeliness(x) === sla) && (!branch || x.branch === branch);
+  });
+}
+
+function filteredItems() {
+  return filterRowsByControls("search-input", "filter-status", "filter-sla", "filter-branch")
+    .sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
+}
+
+function renderFilterOptions() {
+  syncFilterDropdowns("filter-status", "filter-branch");
 }
 
 function renderMonitoring() {
@@ -1111,6 +1203,228 @@ function renderMonitoring() {
     document.querySelector(".table-wrap").style.display = "none";
     document.getElementById("mobile-list").style.display = rows.length ? "grid" : "none";
   }
+}
+
+function timelineTone(item, sla) {
+  if (sla === "Tepat Waktu") return "tone-on";
+  if (sla === "Terlambat" || sla === "Lewat Target") return "tone-late";
+  if (String(item.status || "").toLowerCase() === "dalam proses") return "tone-process";
+  if (String(item.status || "").toLowerCase().includes("menunggu") || sla === "Target belum diatur") return "tone-wait";
+  return "tone-neutral";
+}
+
+function addDaysISO(iso, offsetDays) {
+  const d = parseDate(iso);
+  if (!d) return "";
+  d.setDate(d.getDate() + offsetDays);
+  return isoDate(d);
+}
+
+function buildTimelineWindow(rows, today) {
+  const anchorDates = [];
+  rows.forEach(x => {
+    [x.reportDate, targetDate(x), x.actualDate].forEach(d => {
+      if (parseDate(d)) anchorDates.push(d);
+    });
+  });
+  anchorDates.sort();
+  const minRaw = anchorDates[0] || today;
+  const maxRaw = anchorDates[anchorDates.length - 1] || today;
+  let minIso = addDaysISO(minRaw, -1) || minRaw;
+  let maxIso = addDaysISO(maxRaw, 2) || maxRaw;
+
+  const minObj = parseDate(minIso);
+  const maxObj = parseDate(maxIso);
+  const todayObj = parseDate(today);
+  if (todayObj && Math.abs((todayObj - maxObj) / 86400000) <= 45) {
+    if (today < minIso) minIso = addDaysISO(today, -1);
+    if (today > maxIso) maxIso = addDaysISO(today, 2);
+  }
+  const sDate = parseDate(minIso);
+  const eDate = parseDate(maxIso);
+  const diffDays = Math.max(1, Math.round((eDate - sDate) / 86400000) + 1);
+  if (diffDays < 14) {
+    maxIso = addDaysISO(minIso, 13);
+  } else if (diffDays > 150) {
+    minIso = addDaysISO(maxIso, -149);
+  }
+
+  const days = [];
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const holidaySet = new Set(state.holidays.map(h => h.date));
+  const cur = parseDate(minIso);
+  const end = parseDate(maxIso);
+  while (cur <= end && days.length < 155) {
+    const iso = isoDate(cur);
+    const wd = cur.getDay();
+    days.push({
+      iso: iso,
+      dayNum: String(cur.getDate()).padStart(2, "0"),
+      dayShort: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][wd],
+      monthKey: `${monthNames[cur.getMonth()]} ${cur.getFullYear()}`,
+      isWeekend: wd === 0 || wd === 6,
+      isHoliday: holidaySet.has(iso),
+      isToday: iso === today
+    });
+    cur.setDate(cur.getDate() + 1);
+  }
+  return days;
+}
+
+function renderTimeline() {
+  syncFilterDropdowns("tl-filter-status", "tl-filter-branch");
+  const rows = filterRowsByControls("tl-search", "tl-filter-status", "tl-filter-sla", "tl-filter-branch")
+    .filter(x => x.issue && parseDate(x.reportDate))
+    .sort((a, b) => (a.reportDate || "").localeCompare(b.reportDate || "") || (a.branch || "").localeCompare(b.branch || ""));
+
+  const totalIssueCount = state.items.filter(x => x.issue).length;
+  document.getElementById("tl-result-count").textContent = `Menampilkan ${rows.length} dari ${totalIssueCount} issue`;
+
+  const board = document.getElementById("tl-board");
+  const mList = document.getElementById("tl-mobile-list");
+  const emptyEl = document.getElementById("tl-empty-state");
+  const wrapEl = document.querySelector(".tl-wrap");
+  const rangeEl = document.getElementById("tl-range-label");
+
+  if (!rows.length) {
+    board.innerHTML = "";
+    mList.innerHTML = "";
+    rangeEl.textContent = "";
+    emptyEl.style.display = "block";
+    if (wrapEl) wrapEl.style.display = "none";
+    mList.style.display = "none";
+    return;
+  }
+
+  emptyEl.style.display = "none";
+  const isMobile = window.matchMedia && window.matchMedia("(max-width:760px)").matches;
+  if (wrapEl) wrapEl.style.display = isMobile ? "none" : "block";
+  mList.style.display = isMobile ? "grid" : "none";
+
+  const today = todayISO();
+  const days = buildTimelineWindow(rows, today);
+  const totalDays = days.length;
+  const dayIndexMap = new Map(days.map((d, i) => [d.iso, i]));
+  const firstIso = days[0].iso;
+  const lastIso = days[totalDays - 1].iso;
+  rangeEl.textContent = `${formatDate(firstIso)} – ${formatDate(lastIso)} (${totalDays} hari)`;
+
+  const clampIdx = iso => {
+    if (dayIndexMap.has(iso)) return dayIndexMap.get(iso);
+    if (iso < firstIso) return 0;
+    return totalDays - 1;
+  };
+
+  // Kelompokkan label bulan untuk baris atas kalender
+  const monthGroups = [];
+  days.forEach(d => {
+    if (!monthGroups.length || monthGroups[monthGroups.length - 1].label !== d.monthKey) {
+      monthGroups.push({ label: d.monthKey, span: 1 });
+    } else {
+      monthGroups[monthGroups.length - 1].span++;
+    }
+  });
+
+  const minBoardWidth = 290 + totalDays * 34;
+  const todayIdx = dayIndexMap.has(today) ? dayIndexMap.get(today) : -1;
+  const todayLineHtml = todayIdx >= 0
+    ? `<div class="tl-today-line" style="left:${((todayIdx + 0.5) / totalDays * 100).toFixed(4)}%" title="Hari Ini: ${formatDate(today)}"></div>`
+    : "";
+
+  const headerHtml = `<div class="tl-head">
+    <div class="tl-head-info">Unit &amp; Kerusakan</div>
+    <div class="tl-head-track">
+      <div class="tl-months">${monthGroups.map(mg => `<div class="tl-month-cell" style="flex:${mg.span} 1 0">${escapeHTML(mg.label)}</div>`).join("")}</div>
+      <div class="tl-days">${days.map(d => {
+        const cls = ["tl-day-cell", d.isWeekend ? "is-wknd" : "", d.isHoliday ? "is-hol" : "", d.isToday ? "is-today" : ""].filter(Boolean).join(" ");
+        return `<div class="${cls}" title="${formatDate(d.iso)}${d.isHoliday ? " (Hari Libur)" : ""}"><span>${d.dayShort}</span><b>${d.dayNum}</b></div>`;
+      }).join("")}</div>
+    </div>
+  </div>`;
+
+  const gridColsHtml = `<div class="tl-grid-bg">${days.map(d => {
+    const cls = ["tl-grid-col", d.isWeekend ? "is-wknd" : "", d.isHoliday ? "is-hol" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}"></div>`;
+  }).join("")}</div>`;
+
+  const pctLeft = idx => (idx / totalDays * 100).toFixed(4) + "%";
+  const pctWidth = (sIdx, eIdx) => (Math.max(1, eIdx - sIdx + 1) / totalDays * 100).toFixed(4) + "%";
+
+  const rowsHtml = rows.map(x => {
+    const tDate = targetDate(x);
+    const sla = timeliness(x);
+    const tone = timelineTone(x, sla);
+    const startIso = x.reportDate;
+    const sIdx = clampIdx(startIso);
+    const endTargetIso = tDate && tDate >= startIso ? tDate : startIso;
+    const tIdx = clampIdx(endTargetIso);
+    const actualIso = x.actualDate && x.actualDate >= startIso ? x.actualDate : "";
+    const aIdx = actualIso ? clampIdx(actualIso) : -1;
+
+    const tip = `${x.branch} · ${x.plate} | ${x.issue}\nLapor: ${formatDate(startIso)} | Target: ${formatDate(tDate)} | Aktual: ${formatDate(actualIso)} | Status: ${x.status} (${sla})`;
+    const unitLabel = [x.branch || "—", x.plate || "—"].join(" · ");
+
+    let barsHtml = "";
+    if (!tDate) {
+      const endOpenIso = actualIso || (today > startIso ? today : startIso);
+      const eIdx = clampIdx(endOpenIso);
+      barsHtml += `<div class="tl-bar ${tone}" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, eIdx)}"><span class="tl-bar-label">${escapeHTML(formatDate(startIso))} · Target belum diatur</span></div>`;
+    } else if (actualIso && actualIso <= tDate) {
+      barsHtml += `<div class="tl-bar tone-target-bg" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"></div>`;
+      barsHtml += `<div class="tl-bar tone-on" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, aIdx)}"><span class="tl-bar-label">Selesai ${formatDate(actualIso)}</span></div>`;
+    } else if (actualIso && actualIso > tDate) {
+      barsHtml += `<div class="tl-bar tone-process" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">Target ${formatDate(tDate)}</span></div>`;
+      barsHtml += `<div class="tl-bar tone-late" style="left:${pctLeft(Math.min(tIdx + 1, aIdx))};width:${pctWidth(Math.min(tIdx + 1, aIdx), aIdx)}"><span class="tl-bar-label">+Aktual ${formatDate(actualIso)}</span></div>`;
+    } else if (today > tDate) {
+      const overIdx = clampIdx(today);
+      barsHtml += `<div class="tl-bar tone-late" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">Target ${formatDate(tDate)}</span></div>`;
+      if (overIdx > tIdx) {
+        barsHtml += `<div class="tl-bar tone-over-ext" style="left:${pctLeft(tIdx + 1)};width:${pctWidth(tIdx + 1, overIdx)}"><span class="tl-bar-label">Lewat Target</span></div>`;
+      }
+    } else {
+      const label = x.sla ? `Target ${formatDate(tDate)} (${x.sla}h)` : `Target ${formatDate(tDate)}`;
+      barsHtml += `<div class="tl-bar ${tone}" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">${escapeHTML(label)}</span></div>`;
+    }
+
+    if (actualIso && aIdx >= 0) {
+      const dotLeft = ((aIdx + 0.5) / totalDays * 100).toFixed(4) + "%";
+      const lateDot = tDate && actualIso > tDate ? " is-late" : "";
+      barsHtml += `<div class="tl-actual-dot${lateDot}" style="left:${dotLeft}" title="Selesai Aktual: ${formatDate(actualIso)}">✓</div>`;
+    }
+
+    return `<div class="tl-row" title="${escapeHTML(tip)}" onclick="showDetail('${escapeHTML(x.id)}')">
+      <div class="tl-info">
+        <div class="tl-row-title">${escapeHTML(unitLabel)}</div>
+        <div class="tl-row-sub">${escapeHTML(x.issue)}</div>
+        <div class="tl-row-pills">${badge(x.status, statusClass(x.status))}${badge(sla, slaClass(sla))}</div>
+      </div>
+      <div class="tl-track">
+        ${gridColsHtml}
+        ${todayLineHtml}
+        ${barsHtml}
+      </div>
+    </div>`;
+  }).join("");
+
+  board.style.minWidth = `${minBoardWidth}px`;
+  board.innerHTML = headerHtml + rowsHtml;
+
+  mList.innerHTML = rows.map(x => {
+    const tDate = targetDate(x);
+    const sla = timeliness(x);
+    const tone = timelineTone(x, sla);
+    const colorMap = { "tone-on": "var(--green)", "tone-late": "var(--red)", "tone-process": "var(--blue)", "tone-wait": "#d9820b", "tone-neutral": "#6d8087" };
+    return `<div class="mobile-card" onclick="showDetail('${escapeHTML(x.id)}')">
+      <div class="mobile-card-top"><div><h3>${escapeHTML(x.branch)} · ${escapeHTML(x.plate)}</h3><p>${escapeHTML(x.issue)}</p></div>${badge(x.status, statusClass(x.status))}</div>
+      <div class="tl-m-bar"><div class="tl-m-fill" style="width:100%;background:${colorMap[tone] || "#6d8087"}"></div></div>
+      <div class="mobile-meta">
+        <div>Tanggal laporan<b>${formatDate(x.reportDate)}</b></div>
+        <div>Target SLA<b>${formatDate(tDate)}</b></div>
+        <div>Aktual selesai<b>${formatDate(x.actualDate)}</b></div>
+        <div>Ketepatan<b>${badge(sla, slaClass(sla))}</b></div>
+      </div>
+    </div>`;
+  }).join("");
 }
 
 let editingHolidayPrevDate = "";
@@ -2145,6 +2459,16 @@ document.getElementById("clear-filter").addEventListener("click", () => {
   document.getElementById("filter-sla").value = "";
   document.getElementById("filter-branch").value = "";
   renderMonitoring();
+});
+["tl-search", "tl-filter-status", "tl-filter-sla", "tl-filter-branch"].forEach(id =>
+  document.getElementById(id).addEventListener(id === "tl-search" ? "input" : "change", renderTimeline)
+);
+document.getElementById("tl-clear-filter").addEventListener("click", () => {
+  document.getElementById("tl-search").value = "";
+  document.getElementById("tl-filter-status").value = "";
+  document.getElementById("tl-filter-sla").value = "";
+  document.getElementById("tl-filter-branch").value = "";
+  renderTimeline();
 });
 document.getElementById("restore-file").addEventListener("change", e => {
   if (e.target.files[0]) restoreJSON(e.target.files[0]);
