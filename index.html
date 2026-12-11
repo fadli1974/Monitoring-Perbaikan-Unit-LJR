@@ -1071,6 +1071,10 @@ function goPage(page) {
   };
   document.getElementById("top-title").textContent = titles[page];
   document.getElementById("crumb-current").textContent = titles[page];
+  const expBtn = document.getElementById("export-btn");
+  if (expBtn) {
+    expBtn.title = page === "timeline" ? "Unduh gambar PNG Timeline Perbaikan" : "Unduh data CSV";
+  }
   if (page === "dashboard") renderDashboard();
   if (page === "issue") renderIssuePage(false);
   if (page === "monitoring") renderMonitoring();
@@ -1288,7 +1292,53 @@ function buildTimelineWindow(rows, today) {
   return days;
 }
 
-function renderTimeline() {
+function computeTimelineSegments(x, clampIdx, today) {
+  const tDate = targetDate(x);
+  const sla = timeliness(x);
+  const tone = timelineTone(x, sla);
+  const startIso = x.reportDate;
+  const sIdx = clampIdx(startIso);
+  const endTargetIso = tDate && tDate >= startIso ? tDate : startIso;
+  const tIdx = clampIdx(endTargetIso);
+  const actualIso = x.actualDate && x.actualDate >= startIso ? x.actualDate : "";
+  const aIdx = actualIso ? clampIdx(actualIso) : -1;
+
+  const bars = [];
+  if (!tDate) {
+    const endOpenIso = actualIso || (today > startIso ? today : startIso);
+    const eIdx = clampIdx(endOpenIso);
+    bars.push({ tone: tone, sIdx: sIdx, eIdx: eIdx, label: `${formatDate(startIso)} · Target belum diatur` });
+  } else if (actualIso && actualIso <= tDate) {
+    bars.push({ tone: "tone-target-bg", sIdx: sIdx, eIdx: tIdx, label: "" });
+    bars.push({ tone: "tone-on", sIdx: sIdx, eIdx: aIdx, label: `Selesai ${formatDate(actualIso)}` });
+  } else if (actualIso && actualIso > tDate) {
+    bars.push({ tone: "tone-process", sIdx: sIdx, eIdx: tIdx, label: `Target ${formatDate(tDate)}` });
+    bars.push({ tone: "tone-late", sIdx: Math.min(tIdx + 1, aIdx), eIdx: aIdx, label: `+Aktual ${formatDate(actualIso)}` });
+  } else if (today > tDate) {
+    const overIdx = clampIdx(today);
+    bars.push({ tone: "tone-late", sIdx: sIdx, eIdx: tIdx, label: `Target ${formatDate(tDate)}` });
+    if (overIdx > tIdx) {
+      bars.push({ tone: "tone-over-ext", sIdx: tIdx + 1, eIdx: overIdx, label: "Lewat Target" });
+    }
+  } else {
+    const label = x.sla ? `Target ${formatDate(tDate)} (${x.sla}h)` : `Target ${formatDate(tDate)}`;
+    bars.push({ tone: tone, sIdx: sIdx, eIdx: tIdx, label: label });
+  }
+
+  return {
+    item: x,
+    tDate,
+    sla,
+    tone,
+    startIso,
+    actualIso,
+    aIdx,
+    lateDot: Boolean(actualIso && tDate && actualIso > tDate),
+    bars
+  };
+}
+
+function getTimelineRenderModel() {
   const tlSource = timelineSourceItems();
   syncFilterDropdowns("tl-filter-status", "tl-filter-branch", tlSource);
   const rows = filterRowsByControls("tl-search", "tl-filter-status", "tl-filter-sla", "tl-filter-branch", tlSource)
@@ -1296,6 +1346,35 @@ function renderTimeline() {
     .sort((a, b) => (a.reportDate || "").localeCompare(b.reportDate || "") || (a.branch || "").localeCompare(b.branch || ""));
 
   const totalIssueCount = tlSource.filter(x => x.issue).length;
+  if (!rows.length) {
+    return { rows: [], rowModels: [], totalIssueCount, days: [], monthGroups: [], totalDays: 0, today: todayISO(), todayIdx: -1, firstIso: "", lastIso: "" };
+  }
+
+  const today = todayISO();
+  const days = buildTimelineWindow(rows, today);
+  const totalDays = days.length;
+  const dayIndexMap = new Map(days.map((d, i) => [d.iso, i]));
+  const firstIso = days[0].iso;
+  const lastIso = days[totalDays - 1].iso;
+  const clampIdx = iso => (dayIndexMap.has(iso) ? dayIndexMap.get(iso) : (iso < firstIso ? 0 : totalDays - 1));
+
+  const monthGroups = [];
+  days.forEach(d => {
+    if (!monthGroups.length || monthGroups[monthGroups.length - 1].label !== d.monthKey) {
+      monthGroups.push({ label: d.monthKey, span: 1 });
+    } else {
+      monthGroups[monthGroups.length - 1].span++;
+    }
+  });
+
+  const todayIdx = dayIndexMap.has(today) ? dayIndexMap.get(today) : -1;
+  const rowModels = rows.map(x => computeTimelineSegments(x, clampIdx, today));
+  return { rows, rowModels, totalIssueCount, days, monthGroups, totalDays, today, todayIdx, firstIso, lastIso };
+}
+
+function renderTimeline() {
+  const model = getTimelineRenderModel();
+  const { rows, rowModels, totalIssueCount, days, monthGroups, totalDays, today, todayIdx, firstIso, lastIso } = model;
   document.getElementById("tl-result-count").textContent = `Menampilkan ${rows.length} dari ${totalIssueCount} issue`;
 
   const board = document.getElementById("tl-board");
@@ -1319,32 +1398,9 @@ function renderTimeline() {
   if (wrapEl) wrapEl.style.display = isMobile ? "none" : "block";
   mList.style.display = isMobile ? "grid" : "none";
 
-  const today = todayISO();
-  const days = buildTimelineWindow(rows, today);
-  const totalDays = days.length;
-  const dayIndexMap = new Map(days.map((d, i) => [d.iso, i]));
-  const firstIso = days[0].iso;
-  const lastIso = days[totalDays - 1].iso;
   rangeEl.textContent = `${formatDate(firstIso)} – ${formatDate(lastIso)} (${totalDays} hari)`;
 
-  const clampIdx = iso => {
-    if (dayIndexMap.has(iso)) return dayIndexMap.get(iso);
-    if (iso < firstIso) return 0;
-    return totalDays - 1;
-  };
-
-  // Kelompokkan label bulan untuk baris atas kalender
-  const monthGroups = [];
-  days.forEach(d => {
-    if (!monthGroups.length || monthGroups[monthGroups.length - 1].label !== d.monthKey) {
-      monthGroups.push({ label: d.monthKey, span: 1 });
-    } else {
-      monthGroups[monthGroups.length - 1].span++;
-    }
-  });
-
   const minBoardWidth = 290 + totalDays * 34;
-  const todayIdx = dayIndexMap.has(today) ? dayIndexMap.get(today) : -1;
   const todayLineHtml = todayIdx >= 0
     ? `<div class="tl-today-line" style="left:${((todayIdx + 0.5) / totalDays * 100).toFixed(4)}%" title="Hari Ini: ${formatDate(today)}"></div>`
     : "";
@@ -1368,53 +1424,26 @@ function renderTimeline() {
   const pctLeft = idx => (idx / totalDays * 100).toFixed(4) + "%";
   const pctWidth = (sIdx, eIdx) => (Math.max(1, eIdx - sIdx + 1) / totalDays * 100).toFixed(4) + "%";
 
-  const rowsHtml = rows.map(x => {
-    const tDate = targetDate(x);
-    const sla = timeliness(x);
-    const tone = timelineTone(x, sla);
-    const startIso = x.reportDate;
-    const sIdx = clampIdx(startIso);
-    const endTargetIso = tDate && tDate >= startIso ? tDate : startIso;
-    const tIdx = clampIdx(endTargetIso);
-    const actualIso = x.actualDate && x.actualDate >= startIso ? x.actualDate : "";
-    const aIdx = actualIso ? clampIdx(actualIso) : -1;
-
-    const tip = `${x.branch} · ${x.plate} | ${x.issue}\nLapor: ${formatDate(startIso)} | Target: ${formatDate(tDate)} | Aktual: ${formatDate(actualIso)} | Status: ${x.status} (${sla})`;
+  const rowsHtml = rowModels.map(rm => {
+    const x = rm.item;
+    const tip = `${x.branch} · ${x.plate} | ${x.issue}\nLapor: ${formatDate(rm.startIso)} | Target: ${formatDate(rm.tDate)} | Aktual: ${formatDate(rm.actualIso)} | Status: ${x.status} (${rm.sla})`;
     const unitLabel = [x.branch || "—", x.plate || "—"].join(" · ");
 
-    let barsHtml = "";
-    if (!tDate) {
-      const endOpenIso = actualIso || (today > startIso ? today : startIso);
-      const eIdx = clampIdx(endOpenIso);
-      barsHtml += `<div class="tl-bar ${tone}" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, eIdx)}"><span class="tl-bar-label">${escapeHTML(formatDate(startIso))} · Target belum diatur</span></div>`;
-    } else if (actualIso && actualIso <= tDate) {
-      barsHtml += `<div class="tl-bar tone-target-bg" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"></div>`;
-      barsHtml += `<div class="tl-bar tone-on" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, aIdx)}"><span class="tl-bar-label">Selesai ${formatDate(actualIso)}</span></div>`;
-    } else if (actualIso && actualIso > tDate) {
-      barsHtml += `<div class="tl-bar tone-process" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">Target ${formatDate(tDate)}</span></div>`;
-      barsHtml += `<div class="tl-bar tone-late" style="left:${pctLeft(Math.min(tIdx + 1, aIdx))};width:${pctWidth(Math.min(tIdx + 1, aIdx), aIdx)}"><span class="tl-bar-label">+Aktual ${formatDate(actualIso)}</span></div>`;
-    } else if (today > tDate) {
-      const overIdx = clampIdx(today);
-      barsHtml += `<div class="tl-bar tone-late" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">Target ${formatDate(tDate)}</span></div>`;
-      if (overIdx > tIdx) {
-        barsHtml += `<div class="tl-bar tone-over-ext" style="left:${pctLeft(tIdx + 1)};width:${pctWidth(tIdx + 1, overIdx)}"><span class="tl-bar-label">Lewat Target</span></div>`;
-      }
-    } else {
-      const label = x.sla ? `Target ${formatDate(tDate)} (${x.sla}h)` : `Target ${formatDate(tDate)}`;
-      barsHtml += `<div class="tl-bar ${tone}" style="left:${pctLeft(sIdx)};width:${pctWidth(sIdx, tIdx)}"><span class="tl-bar-label">${escapeHTML(label)}</span></div>`;
-    }
+    let barsHtml = rm.bars.map(b =>
+      `<div class="tl-bar ${b.tone}" style="left:${pctLeft(b.sIdx)};width:${pctWidth(b.sIdx, b.eIdx)}">${b.label ? `<span class="tl-bar-label">${escapeHTML(b.label)}</span>` : ""}</div>`
+    ).join("");
 
-    if (actualIso && aIdx >= 0) {
-      const dotLeft = ((aIdx + 0.5) / totalDays * 100).toFixed(4) + "%";
-      const lateDot = tDate && actualIso > tDate ? " is-late" : "";
-      barsHtml += `<div class="tl-actual-dot${lateDot}" style="left:${dotLeft}" title="Selesai Aktual: ${formatDate(actualIso)}">✓</div>`;
+    if (rm.actualIso && rm.aIdx >= 0) {
+      const dotLeft = ((rm.aIdx + 0.5) / totalDays * 100).toFixed(4) + "%";
+      const lateDot = rm.lateDot ? " is-late" : "";
+      barsHtml += `<div class="tl-actual-dot${lateDot}" style="left:${dotLeft}" title="Selesai Aktual: ${formatDate(rm.actualIso)}">✓</div>`;
     }
 
     return `<div class="tl-row" title="${escapeHTML(tip)}" onclick="showDetail('${escapeHTML(x.id)}')">
       <div class="tl-info">
         <div class="tl-row-title">${escapeHTML(unitLabel)}</div>
         <div class="tl-row-sub">${escapeHTML(x.issue)}</div>
-        <div class="tl-row-pills">${badge(x.status, statusClass(x.status))}${badge(sla, slaClass(sla))}</div>
+        <div class="tl-row-pills">${badge(x.status, statusClass(x.status))}${badge(rm.sla, slaClass(rm.sla))}</div>
       </div>
       <div class="tl-track">
         ${gridColsHtml}
@@ -2433,6 +2462,362 @@ function exportCSV() {
   toast("File CSV berhasil diunduh.");
 }
 
+function canvasRoundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function canvasTruncateText(ctx, text, maxW) {
+  const s = String(text ?? "");
+  if (ctx.measureText(s).width <= maxW) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ctx.measureText(s.slice(0, mid) + "...").width <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return s.slice(0, lo) + "...";
+}
+
+function exportTimelinePNG() {
+  const model = getTimelineRenderModel();
+  const { rows, rowModels, days, monthGroups, totalDays, today, todayIdx, firstIso, lastIso } = model;
+  if (!rows.length) {
+    toast("Tidak ada data Timeline Perbaikan untuk diekspor.");
+    return;
+  }
+
+  const fontStack = 'Inter, "Segoe UI", system-ui, Arial, sans-serif';
+  const leftW = 300;
+  const dayW = 34;
+  const trackW = Math.max(totalDays * dayW, 560);
+  const actualDayW = trackW / totalDays;
+  const width = leftW + trackW;
+  const topBannerH = 66;
+  const legendH = 34;
+  const headH = 54;
+  const rowH = 74;
+  const footH = 28;
+  const height = topBannerH + legendH + headH + rowModels.length * rowH + footH;
+  const scale = 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Latar belakang utama
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  // Banner judul atas
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, topBannerH);
+  canvasRoundRectPath(ctx, 18, 15, 36, 36, 10);
+  ctx.fillStyle = "#0f8b82";
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 13px ${fontStack}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("LJR", 36, 33);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#102b36";
+  ctx.font = `800 17px ${fontStack}`;
+  ctx.fillText("Timeline Perbaikan Motor Box", 66, 25);
+  ctx.fillStyle = "#6d8087";
+  ctx.font = `500 11px ${fontStack}`;
+  ctx.fillText(`Rentang: ${formatDate(firstIso)} - ${formatDate(lastIso)} (${totalDays} hari)  |  Total: ${rows.length} issue  |  Diekspor: ${formatDate(today)}`, 66, 44);
+
+  const sheetLabel = `Sheet: ${(serverMeta && serverMeta.timelineSheetName) || "Timeline Perbaikan"}`;
+  ctx.font = `700 11px ${fontStack}`;
+  const badgeW = ctx.measureText(sheetLabel).width + 20;
+  canvasRoundRectPath(ctx, width - badgeW - 18, 21, badgeW, 24, 12);
+  ctx.fillStyle = "#eef5f5";
+  ctx.fill();
+  ctx.fillStyle = "#47626a";
+  ctx.textAlign = "center";
+  ctx.fillText(sheetLabel, width - 18 - badgeW / 2, 33);
+
+  ctx.strokeStyle = "#e4ecee";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, topBannerH);
+  ctx.lineTo(width, topBannerH);
+  ctx.stroke();
+
+  // Strip legenda
+  ctx.fillStyle = "#fafcfc";
+  ctx.fillRect(0, topBannerH, width, legendH);
+  const legends = [
+    ["#17845b", "Selesai Tepat Waktu", false],
+    ["#2b6cb0", "Dalam Proses (Sesuai Target)", false],
+    ["#d9820b", "Menunggu / Target Belum Diatur", false],
+    ["#b74444", "Terlambat / Lewat Target", false],
+    ["#0f8b82", "Hari Ini", true]
+  ];
+  let lx = 18;
+  const ly = topBannerH + legendH / 2;
+  ctx.textAlign = "left";
+  ctx.font = `600 11px ${fontStack}`;
+  legends.forEach(([color, label, isLine]) => {
+    if (isLine) {
+      ctx.fillStyle = color;
+      ctx.fillRect(lx, ly - 7, 2, 14);
+      lx += 8;
+    } else {
+      canvasRoundRectPath(ctx, lx, ly - 4, 14, 8, 4);
+      ctx.fillStyle = color;
+      ctx.fill();
+      lx += 20;
+    }
+    ctx.fillStyle = "#52666d";
+    ctx.fillText(label, lx, ly);
+    lx += ctx.measureText(label).width + 20;
+  });
+
+  // Header kalender & kolom Unit
+  const headY = topBannerH + legendH;
+  ctx.fillStyle = "#f8fafb";
+  ctx.fillRect(0, headY, width, headH);
+  ctx.strokeStyle = "#e4ecee";
+  ctx.beginPath();
+  ctx.moveTo(0, headY);
+  ctx.lineTo(width, headY);
+  ctx.moveTo(0, headY + headH);
+  ctx.lineTo(width, headY + headH);
+  ctx.moveTo(leftW, headY);
+  ctx.lineTo(leftW, height - footH);
+  ctx.stroke();
+
+  ctx.fillStyle = "#71838a";
+  ctx.font = `800 10px ${fontStack}`;
+  ctx.textAlign = "left";
+  ctx.fillText("UNIT & KERUSAKAN", 14, headY + headH / 2);
+
+  // Header bulan
+  let mx = leftW;
+  const monthH = 22;
+  monthGroups.forEach(mg => {
+    const mw = mg.span * actualDayW;
+    ctx.fillStyle = "#102b36";
+    ctx.font = `800 10px ${fontStack}`;
+    ctx.textAlign = "left";
+    ctx.fillText(canvasTruncateText(ctx, mg.label, mw - 12), mx + 8, headY + monthH / 2);
+    ctx.strokeStyle = "#e7eff1";
+    ctx.beginPath();
+    ctx.moveTo(mx + mw, headY);
+    ctx.lineTo(mx + mw, headY + monthH);
+    ctx.stroke();
+    mx += mw;
+  });
+  ctx.strokeStyle = "#e7eff1";
+  ctx.beginPath();
+  ctx.moveTo(leftW, headY + monthH);
+  ctx.lineTo(width, headY + monthH);
+  ctx.stroke();
+
+  // Header hari + latar kolom grid untuk setiap baris
+  const dayHeaderTop = headY + monthH;
+  const dayHeaderH = headH - monthH;
+  const bodyTop = headY + headH;
+  const bodyHeight = rowModels.length * rowH;
+
+  days.forEach((d, idx) => {
+    const dx = leftW + idx * actualDayW;
+    const bgHead = d.isToday ? "#dff4ef" : (d.isHoliday ? "#fff4ec" : (d.isWeekend ? "#f3f6f7" : ""));
+    if (bgHead) {
+      ctx.fillStyle = bgHead;
+      ctx.fillRect(dx, dayHeaderTop, actualDayW, dayHeaderH);
+    }
+    const bgCol = d.isHoliday ? "#fff9f4" : (d.isWeekend ? "#f8fafb" : "");
+    if (bgCol) {
+      ctx.fillStyle = bgCol;
+      ctx.fillRect(dx, bodyTop, actualDayW, bodyHeight);
+    }
+    ctx.strokeStyle = "#eff4f5";
+    ctx.beginPath();
+    ctx.moveTo(dx + actualDayW, dayHeaderTop);
+    ctx.lineTo(dx + actualDayW, bodyTop + bodyHeight);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = d.isToday ? "#0f8b82" : (d.isHoliday ? "#b45309" : "#71838a");
+    ctx.font = `500 9px ${fontStack}`;
+    ctx.fillText(d.dayShort, dx + actualDayW / 2, dayHeaderTop + 10);
+    ctx.fillStyle = d.isToday ? "#0f8b82" : (d.isHoliday ? "#b45309" : "#102b36");
+    ctx.font = `700 11px ${fontStack}`;
+    ctx.fillText(d.dayNum, dx + actualDayW / 2, dayHeaderTop + 23);
+  });
+
+  // Peta warna untuk batang & badge pill
+  const tonePalette = {
+    "tone-on": { fill: "#17845b", text: "#ffffff", stroke: "" },
+    "tone-process": { fill: "#2b6cb0", text: "#ffffff", stroke: "" },
+    "tone-wait": { fill: "#d9820b", text: "#ffffff", stroke: "" },
+    "tone-late": { fill: "#b74444", text: "#ffffff", stroke: "" },
+    "tone-neutral": { fill: "#6d8087", text: "#ffffff", stroke: "" },
+    "tone-target-bg": { fill: "#d9ece4", text: "#145c40", stroke: "#a7d9c3" },
+    "tone-over-ext": { fill: "#fde2e2", text: "#a63232", stroke: "#d66868", dashed: true }
+  };
+  const pillPalette = {
+    "pill-done": { bg: "#e7f6ef", fg: "#17845b" },
+    "pill-process": { bg: "#eaf2fc", fg: "#2b6cb0" },
+    "pill-wait": { bg: "#fff4dc", fg: "#a96b0b" },
+    "pill-neutral": { bg: "#eef1f3", fg: "#5d6e74" },
+    "sla-on": { bg: "#e7f6ef", fg: "#17845b" },
+    "sla-late": { bg: "#fdecec", fg: "#b74444" },
+    "sla-open": { bg: "#eef3f7", fg: "#526b7b" },
+    "sla-target": { bg: "#fff4dc", fg: "#a96b0b" }
+  };
+
+  // Gambar setiap baris timeline
+  rowModels.forEach((rm, rIdx) => {
+    const x = rm.item;
+    const ry = bodyTop + rIdx * rowH;
+
+    // Divider horizontal
+    ctx.strokeStyle = "#edf1f2";
+    ctx.beginPath();
+    ctx.moveTo(0, ry + rowH);
+    ctx.lineTo(width, ry + rowH);
+    ctx.stroke();
+
+    // Panel informasi kiri
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#102b36";
+    ctx.font = `700 12px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, `${x.branch || "—"} · ${x.plate || "—"}`, leftW - 28), 14, ry + 18);
+
+    ctx.fillStyle = "#6d8087";
+    ctx.font = `500 11px ${fontStack}`;
+    ctx.fillText(canvasTruncateText(ctx, x.issue || "", leftW - 28), 14, ry + 35);
+
+    let px = 14;
+    const py = ry + 48;
+    [
+      [x.status || "—", statusClass(x.status)],
+      [rm.sla || "—", slaClass(rm.sla)]
+    ].forEach(([label, cls]) => {
+      const pal = pillPalette[cls] || pillPalette["pill-neutral"];
+      ctx.font = `700 10px ${fontStack}`;
+      const pw = ctx.measureText(label).width + 14;
+      canvasRoundRectPath(ctx, px, py, pw, 18, 9);
+      ctx.fillStyle = pal.bg;
+      ctx.fill();
+      ctx.fillStyle = pal.fg;
+      ctx.fillText(label, px + 7, py + 9);
+      px += pw + 6;
+    });
+
+    // Batang Gantt
+    const barH = 26;
+    const barY = ry + Math.round((rowH - barH) / 2);
+    rm.bars.forEach(b => {
+      const bx = leftW + b.sIdx * actualDayW;
+      const bw = Math.max(1, b.eIdx - b.sIdx + 1) * actualDayW;
+      const style = tonePalette[b.tone] || tonePalette["tone-neutral"];
+
+      canvasRoundRectPath(ctx, bx + 1, barY, Math.max(bw - 2, 6), barH, 7);
+      ctx.fillStyle = style.fill;
+      ctx.fill();
+      if (style.stroke) {
+        ctx.save();
+        if (style.dashed && typeof ctx.setLineDash === "function") ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = style.stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (b.label) {
+        ctx.fillStyle = style.text;
+        ctx.font = `700 10px ${fontStack}`;
+        ctx.textAlign = "left";
+        const maxLabelW = Math.max(20, bw - (rm.actualIso ? 28 : 16));
+        ctx.fillText(canvasTruncateText(ctx, b.label, maxLabelW), bx + 9, barY + barH / 2);
+      }
+    });
+
+    // Penanda tanggal aktual selesai (✓)
+    if (rm.actualIso && rm.aIdx >= 0) {
+      const cx = leftW + (rm.aIdx + 0.5) * actualDayW;
+      const cy = ry + rowH / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = rm.lateDot ? "#b74444" : "#17845b";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 10px ${fontStack}`;
+      ctx.textAlign = "center";
+      ctx.fillText("✓", cx, cy + 0.5);
+    }
+  });
+
+  // Garis vertikal Hari Ini
+  if (todayIdx >= 0) {
+    const tx = leftW + (todayIdx + 0.5) * actualDayW;
+    ctx.fillStyle = "#0f8b82";
+    ctx.fillRect(tx - 1, bodyTop, 2, bodyHeight);
+  }
+
+  // Footer
+  ctx.fillStyle = "#91a0a5";
+  ctx.font = `500 10px ${fontStack}`;
+  ctx.textAlign = "center";
+  ctx.fillText("Lestari Jaya Raya · Fleet Maintenance Control · Monitoring Perbaikan Motor Box", width / 2, height - footH / 2);
+
+  const fileName = `Timeline_Perbaikan_${todayISO()}.png`;
+  const triggerDataUrlDownload = () => {
+    const dataUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = fileName;
+    a.click();
+    toast("Gambar PNG Timeline Perbaikan berhasil diunduh.");
+  };
+
+  if (typeof canvas.toBlob === "function") {
+    canvas.toBlob(blob => {
+      if (!blob) {
+        triggerDataUrlDownload();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Gambar PNG Timeline Perbaikan berhasil diunduh.");
+    }, "image/png");
+  } else {
+    triggerDataUrlDownload();
+  }
+}
+
+function handleExportClick() {
+  if (currentPage === "timeline") {
+    exportTimelinePNG();
+    return;
+  }
+  exportCSV();
+}
+
 function backupJSON() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -2475,7 +2860,7 @@ document.getElementById("issue-go-monitoring-2").addEventListener("click", () =>
 document.getElementById("page-issue-form").addEventListener("submit", savePageIssue);
 document.getElementById("page-form-reset").addEventListener("click", () => renderIssuePage(true));
 document.getElementById("sync-btn").addEventListener("click", () => syncFromServer(true));
-document.getElementById("export-btn").addEventListener("click", exportCSV);
+document.getElementById("export-btn").addEventListener("click", handleExportClick);
 document.getElementById("modal-close").addEventListener("click", closeEditor);
 document.getElementById("modal-cancel").addEventListener("click", closeEditor);
 document.getElementById("issue-form").addEventListener("submit", saveIssue);
